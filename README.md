@@ -50,6 +50,14 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 
 My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, tap one to change it. The start and finish follow from the holds: lowest to highest, or end to end for a traverse. "Check it" sends the model climber up and estimates a grade. Walls are kept in the browser's own storage. A shared link carries the whole wall after the `#`, so the server never sees it, and everything read from a link is checked in `src/walls.js`. The order of `TYPES` there is part of every link: only add to the end.
 
+### From a photo
+
+`src/photo.js` (the screen) and `src/spot.js` (the image maths). You mark four corners of a flat section and its height; the picture is straightened, holds matching a tapped colour are found, and the builder opens with the photo behind them. It runs in the browser and the photo is never sent anywhere. Hold types are guesses from outlines. `node tools/drag.mjs photo` photographs one of the game's own walls from an angle and rebuilds it.
+
+### The physics text
+
+"Show the physics" under Check it is written by `src/physics.js` from the attempts `climbWall` makes.
+
 ## Feedback
 
 The Feedback box posts to `/api/feedback`, handled by `server/feedback.mjs`: no dependencies, loopback only, port 3009, mails through Resend. Its settings (`FEEDBACK_TO`, `FEEDBACK_FROM`, `RESEND_API_KEY`) live only in a private file on the server. The button appears, and the program is deployed, once the repository variable `FEEDBACK` is `1`.

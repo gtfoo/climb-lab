@@ -1,0 +1,61 @@
+// Reads a wall out of a photo: straightens the picture, then finds the holds that share a colour. No page code here, so it can be tested alone.
+// A picture is { w, h, data } with data as RGBA bytes. Corners go clockwise from the top left, in pixels.
+import { MAX, SIZES } from './walls.js';
+
+export function mapping(to, from) { // the flat-to-flat mapping that takes four points to four others (a homography), as 9 numbers
+  const A = to.flatMap(([x, y], i) => { const [u, v] = from[i]; return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]; });
+  for (let c = 0; c < 8; c++) { let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; if (Math.abs(A[p][c]) < 1e-9) return null; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < 8; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let j = c; j < 9; j++) A[r][j] -= k * A[c][j]; } }
+  return [...A.map((r, i) => r[8] / r[i]), 1];
+}
+export const through = (m, x, y) => { const d = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / d, (m[3] * x + m[4] * y + m[5]) / d]; };
+export function goodCorners(c) { // four corners of something flat seen from the front never fold over
+  const turn = c.map((p, i) => { const q = c[(i + 1) % 4], r = c[(i + 2) % 4]; return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); }); return turn.every(t => t > 400);
+}
+// Width over height of the real rectangle, worked out from how its corners converge (Zhang and He 2003), taking the middle of the photo as the lens centre.
+export function aspect(c, w, h) {
+  const [tl, tr, br, bl] = c.map(([x, y]) => [x - w / 2, y - h / 2, 1]), X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const plain = (L(tl, tr) + L(bl, br)) / (L(tl, bl) + L(tr, br)), k2 = D(X(tl, br), bl) / D(X(tr, br), bl), k3 = D(X(tl, br), tr) / D(X(bl, br), tr), n2 = tr.map((v, i) => k2 * v - tl[i]), n3 = bl.map((v, i) => k3 * v - tl[i]);
+  const f2 = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2]), big = Math.max(w, h); if (!Number.isFinite(f2) || f2 < (0.45 * big) ** 2 || f2 > (4 * big) ** 2) return plain; // too square-on to tell, or not believable
+  const size = n => Math.sqrt((n[0] ** 2 + n[1] ** 2) / f2 + n[2] ** 2), r = size(n2) / size(n3); return r > plain / 2.5 && r < plain * 2.5 ? r : plain;
+}
+export function straighten(src, corners, w, h) {
+  const m = mapping([[0, 0], [w, 0], [w, h], [0, h]], corners); if (!m) return null; const out = new Uint8ClampedArray(w * h * 4), s = src.data, W = src.w, H = src.h;
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    const [px, py] = through(m, x + 0.5, y + 0.5), fx = Math.max(0, Math.min(W - 1.001, px - 0.5)), fy = Math.max(0, Math.min(H - 1.001, py - 0.5)), x0 = fx | 0, y0 = fy | 0, a = fx - x0, b = fy - y0, i = (y0 * W + x0) * 4, j = i + W * 4;
+    for (let k = 0; k < 3; k++) out[o + k] = (s[i + k] * (1 - a) + s[i + 4 + k] * a) * (1 - b) + (s[j + k] * (1 - a) + s[j + 4 + k] * a) * b; out[o + 3] = 255;
+  }
+  return { w, h, data: out };
+}
+
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), cube = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+export function lab(img) { // lightness and two colour axes, where equal steps look about equally different
+  const n = img.w * img.h, o = new Float32Array(n * 3), d = img.data; for (let i = 0; i < n; i++) { const r = LIN[d[i * 4]], g = LIN[d[i * 4 + 1]], b = LIN[d[i * 4 + 2]], x = cube((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = cube(0.2126 * r + 0.7152 * g + 0.0722 * b), z = cube((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089); o[i * 3] = 116 * y - 16; o[i * 3 + 1] = 500 * (x - y); o[i * 3 + 2] = 200 * (y - z); } return o;
+}
+export function colourAt(L, w, h, x, y, r) { // the middle colour of a small patch, so one speck of chalk doesn't decide
+  const c = [[], [], []]; for (let j = Math.max(0, y - r | 0); j <= Math.min(h - 1, y + r); j++) for (let i = Math.max(0, x - r | 0); i <= Math.min(w - 1, x + r); i++) for (let k = 0; k < 3; k++) c[k].push(L[(j * w + i) * 3 + k]); return c.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+}
+function spread(mask, w, h, r, on) { // grows (on = 1) or shrinks (on = 0) the marked area by r pixels, across then down
+  for (const [n, m, step, line] of [[w, h, 1, w], [h, w, w, 1]]) { const last = new Int32Array(n); for (let q = 0; q < m; q++) { let s = -1e9; for (let i = 0; i < n; i++) { if (mask[q * line + i * step] === on) s = i; last[i] = s; } s = 1e9; for (let i = n - 1; i >= 0; i--) { const at = q * line + i * step; if (mask[at] === on) s = i; if (i - last[i] <= r || s - i <= r) mask[at] = on; } } }
+}
+// colours: the tapped colours, in lab. match: 0 strict to 1 loose. ppm: pixels in a metre. Returns the patches found, biggest first, in pixels.
+export function patches(L, w, h, ppm, colours, match = 0.5) {
+  const n = w * h, mask = new Uint8Array(n), limit = 9 + match * 26, k = colours.map(c => Math.hypot(c[1], c[2]) < 14 ? 0.9 : 0.32); let hits = 0; // greys and whites differ mostly in lightness; bright colours are allowed shade and sun
+  for (let i = 0; i < n; i++) for (let q = 0; q < colours.length; q++) { const c = colours[q]; if (Math.hypot((L[i * 3] - c[0]) * k[q], L[i * 3 + 1] - c[1], L[i * 3 + 2] - c[2]) < limit) { mask[i] = 1; hits++; break; } }
+  if (hits > n * 0.3) return { list: [], wall: true }; const r = Math.max(1, Math.round(ppm * 0.008)); spread(mask, w, h, r, 1); spread(mask, w, h, r, 0);
+  const list = [], stack = new Int32Array(n), least = (0.022 * ppm) ** 2; // smaller than about 2 cm across is dirt, a bolt or tape
+  for (let i = 0; i < n; i++) { if (mask[i] !== 1) continue; let top = 0, area = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, sx = 0, sy = 0; stack[top++] = i; mask[i] = 2;
+    while (top) { const at = stack[--top], x = at % w, y = (at - x) / w; area++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x && mask[at - 1] === 1) { mask[at - 1] = 2; stack[top++] = at - 1; } if (x < w - 1 && mask[at + 1] === 1) { mask[at + 1] = 2; stack[top++] = at + 1; } if (y && mask[at - w] === 1) { mask[at - w] = 2; stack[top++] = at - w; } if (y < h - 1 && mask[at + w] === 1) { mask[at + w] = 2; stack[top++] = at + w; } }
+    if (area >= least && Math.max(x1 - x0, y1 - y0) < 0.9 * ppm) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1 }); }
+  return { list: list.sort((a, b) => b.area - a.area), wall: false };
+}
+// A first guess at what each patch is. From the front only its outline shows, so this is a starting point to correct by hand.
+export function guess(wide, tall, up) {
+  const big = Math.max(wide, tall); if (up < 1.05 || big < 0.085) return { type: 'foot', size: SIZES.normal }; const r = wide / tall, size = s => big < s * 0.8 ? SIZES.small : big > s * 1.35 ? SIZES.big : SIZES.normal;
+  if (r < 0.65) return { type: 'pinch', size: size(0.18) }; if (tall < 0.06 && r > 1.4) return { type: 'crimp', size: size(0.12) }; if (big > 0.27 && r < 1.8) return { type: 'sloper', size: size(0.24) }; return { type: 'jug', size: size(0.17) };
+}
+export function toHolds(list, w, h, ppm) { // patches -> the builder's holds, with u from the middle of the picture and v from its bottom edge
+  const holds = [], n = { hand: 0, foot: 0 }; let left = 0;
+  for (const p of list) { const u = (p.x - w / 2) / ppm, v = (h - p.y) / ppm, g = guess((p.x1 - p.x0) / ppm, (p.y1 - p.y0) / ppm, v), foot = g.type === 'foot'; if (Math.abs(u) > MAX.side || v < MAX.low || v > MAX.high || holds.some(q => Math.hypot(q.u - u, q.v - v) < 0.12) || (foot ? n.foot >= MAX.feet : n.hand >= MAX.hands)) { left++; continue; } n[foot ? 'foot' : 'hand']++; holds.push({ ...g, u, v }); }
+  return { holds, left };
+}
+export const hex = c => { const y = (c[0] + 16) / 116, inv = t => t > 0.2069 ? t ** 3 : (t - 16 / 116) / 7.787, X = inv(y + c[1] / 500) * 0.9505, Y = inv(y), Z = inv(y - c[2] / 200) * 1.089; return '#' + [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z].map(v => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).toString(16).padStart(2, '0')).join(''); };

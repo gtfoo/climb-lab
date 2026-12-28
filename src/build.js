@@ -2,6 +2,7 @@
 import { TYPES, SIZES, MAX, isFoot, hands, feet, toProblem, missing, gradeOf, tidy } from './walls.js';
 import { sit, bulk } from './solve.js';
 import { climbWall } from './beta.js';
+import { reporter } from './physics.js';
 import { holdName, nextMove } from './problems.js';
 const $ = s => document.querySelector(s);
 const ABOUT = {
@@ -19,7 +20,7 @@ export function builder(host) {
     const t = sel?.type ?? type, z = sel ? Object.keys(SIZES).find(k => SIZES[k] === sel.size) : size; document.querySelectorAll('#types button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); document.querySelectorAll('#sizes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); $('#sizes').inert = t === 'foot'; $('#sizes').classList.toggle('dim', t === 'foot');
     $('#about').textContent = ABOUT[t][1]; const way = wall.way ?? 'up'; document.querySelectorAll('#way button').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === way)); $('#up').style.order = wall.way ? 2 : 1; $('#down').style.order = wall.way ? 1 : 2; $('#sizes').style.order = 0; $('#up').textContent = wall.way ? '▶' : '▲'; $('#down').textContent = wall.way ? '◀' : '▼'; $('#up').setAttribute('aria-label', wall.way ? 'Look right' : 'Look higher'); $('#down').setAttribute('aria-label', wall.way ? 'Look left' : 'Look lower'); $('#bangle').value = wall.angle; $('#bdeg').textContent = wall.angle + '°'; if (document.activeElement !== $('#bname')) $('#bname').value = wall.name; $('#undo').disabled = !undo.length; $('#remove').disabled = !sel; $('#bcheck').textContent = check ? 'Stop checking' : 'Check it'; sure = 0; $('#bdelete').textContent = 'Delete wall';
   }
-  function changed(before, words) { if (before === snapshot()) return; undo.push(before); if (undo.length > 100) undo.shift(); delete wall.grade; stopCheck(); const kept = host.shelf.save(wall); draw(); sync(); say(kept ? words ?? (missing(wall) || hint()) : "This browser isn't saving walls. Copy the link to keep this one.", !kept); }
+  function changed(before, words) { if (before === snapshot()) return; $('#phys').hidden = true; undo.push(before); if (undo.length > 100) undo.shift(); delete wall.grade; stopCheck(); const kept = host.shelf.save(wall); draw(); sync(); say(kept ? words ?? (missing(wall) || hint()) : "This browser isn't saving walls. Copy the link to keep this one.", !kept); }
   const stopCheck = () => { if (check) { check = 0; sync(); } };
 
   // ---------- on the wall ----------
@@ -57,16 +58,18 @@ export function builder(host) {
   const removeSel = () => { if (sel) edit(() => { wall.holds = wall.holds.filter(h => h !== sel); sel = null; }); }; $('#remove').onclick = removeSel;
   const back = () => { if (!undo.length) return; stopCheck(); wall = JSON.parse(undo.pop()); sel = null; host.shelf.save(wall); draw(); sync(); say(missing(wall) || 'Undone.'); }; $('#undo').onclick = back;
   addEventListener('keydown', e => { if (!wall || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSel(); } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); back(); } else if (e.key === 'Escape' && sel) { sel = null; draw(); sync(); say(hint()); } });
+  $('#phys').ontoggle = () => { document.documentElement.classList.toggle('reading', $('#phys').open); $('#phys summary').textContent = $('#phys').open ? 'Hide the physics' : 'Show the physics'; host.resize(); };
+  $('#phshow').onchange = () => { host.backdrop(wall.id, $('#phshow').checked); draw(); }; $('#bphoto').onclick = () => host.photo();
   $('#up').onclick = () => host.look(1); $('#down').onclick = () => host.look(-1);
   $('#bdelete').onclick = () => { if (!sure) { sure = 1; $('#bdelete').textContent = 'Press again to delete'; return; } const id = wall.id; close(); host.shelf.remove(id); host.gone(); };
   $('#blink').onclick = () => { const m = missing(wall); if (m) return say(m, true); host.share(wall).then(t => say(t)); };
   $('#bgo').onclick = async () => { const m = missing(wall); if (m) return say(m, true); stopCheck(); const q = p, v = await host.attempt(q)({ ...structuredClone(q.start), nudge: [0, 0, 0], move: nextMove(q, q.start.on) }, 'start'); if (!wall || q !== p) return; if (!v.ok) return say(`You can't hold the start position. ${host.explain(v)}`, true); const w = wall; close(); host.play(w); };
   $('#bcheck').onclick = async () => {
-    if (check) { stopCheck(); return say(hint()); } const m = missing(wall); if (m) return say(m, true); const my = check = Date.now(), q = p, w = wall; sync(); say('Trying the start position');
-    const total = w.way ? 2 * hands(w).length - 5 : hands(w).length - 2, r = await climbWall(q, host.attempt(q), { onStep: n => { if (check === my) say(n ? `Climbing: ${n} of about ${total} hand moves done` : 'Climbing'); return check === my; } }); if (check !== my || r.stopped) return; check = 0; sync();
+    if (check) { stopCheck(); return say(hint()); } const m = missing(wall); if (m) return say(m, true); const my = check = Date.now(), q = p, w = wall, talk = reporter($('#physlog'), q, host.words), mine = f => (...a) => check === my && f(...a); $('#phys').hidden = false; host.resize(); sync(); say('Trying the start position');
+    const total = w.way ? 2 * hands(w).length - 5 : hands(w).length - 2, r = await climbWall(q, host.attempt(q), { onStep: n => { if (check === my) say(n ? `Climbing: ${n} of about ${total} hand moves done` : 'Climbing'); return check === my; }, onTry: mine(talk.trying), onMove: mine(talk.moved) }); if (check !== my || r.stopped) return; check = 0; sync(); talk.finish(r, r.stuck ? '' : gradeOf(r.loads, q.rope));
     if (!r.stuck) { w.grade = gradeOf(r.loads, q.rope); host.shelf.save(w); return say(`It can be climbed: ${r.moves} hand moves. Around ${w.grade}, a rough guess from how hard the holds had to work.`); }
     if (r.stuck === 'start') return say(`The start position can't be held. ${host.explain(r.why)}`, true); const h = q.holds.find(h => h.id === r.stuck); sel = q.src[q.holds.indexOf(h)]; draw(); sync(); say(r.settle ? `The model climber reached ${holdName(h)} but couldn't stay on it. Try a better hold there, or a foothold nearer.` : `The model climber got stuck reaching for ${holdName(h)}. Move it closer, or add a foothold about ${Math.max(0.3, h.v - (w.way ? 1.25 : 1.7)).toFixed(1)} m up. You may still find a way.`, true);
   };
   function close() { wall = sel = move = tap = null; check = 0; fingers.clear(); }
-  return { get on() { return !!wall; }, get wall() { return wall; }, open(w) { wall = structuredClone(w); undo = []; sel = null; move = tap = null; check = 0; size = 'normal'; draw(); sync(); say(missing(wall) || hint()); host.look(0); }, close };
+  return { get on() { return !!wall; }, get wall() { return wall; }, open(w, words) { wall = structuredClone(w); undo = []; sel = null; move = tap = null; check = 0; size = 'normal'; $('#phys').hidden = true; $('#phys').open = false; $('#phshow').checked = true; $('#pholine').hidden = !host.backdrop(w.id, true); draw(); sync(); say(words ?? (missing(wall) || hint())); host.look(0); }, close };
 }
