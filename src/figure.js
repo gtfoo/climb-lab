@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+// ?url gives each file a name that changes with its contents, so an old copy is never reused after an update
+import climberJson from '../models/climber.json?url'; import climberBin from '../models/climber.bin?url'; import musclesGlb from '../models/muscles.glb?url';
 import { SKIN, MUSCLE, joints } from './rigs.js';
 import { measure } from './body.js';
 import { sub, mul, cross, rot, qmul, qinv, qaxis, norm, add } from './vec.js';
 
 const D = Math.PI / 180;
-const GRIP = { jug: [38, 78, 42], crimp: [22, 88, 8], sloper: [16, 22, 14], rest: [18, 28, 16] };
+// finger bend at each knuckle, then the thumb: tucked in toward the fingers, bent
+const GRIP = { jug: [64, 68, 34, 34, 30], crimp: [20, 76, 6, 46, 24], sloper: [16, 22, 14, 18, 12], rest: [18, 28, 16, 14, 14] };
 
 export class Figure {
   constructor(object, roles, nodes, m, scale = 1, base = { q: [0, 0, 0, 1], p: [0, 0, 0], s: 1 }) { this.base = base; this.object = object; this.roles = roles; this.m = m; this.scale = scale; this.nodes = nodes; // [{bone, parent, pos, quat}] parents first
@@ -21,7 +24,7 @@ export class Figure {
       const qh = o.q['hand' + s]; set(r.hand, qh); two(r.thigh, o.q['thigh' + s]); r.shin.forEach(n => set(n, o.q['shin' + s])); set(r.foot, o.q['foot' + s]);
       const ax = cross(g.finger, g.palmN), H = o.set[s + 'H'], a = GRIP[H.grip] ?? GRIP.rest, b = GRIP.rest, c = H.close ?? 1;
       r.fingers.forEach((f, k) => { let t = 0; f.forEach((n, i) => { t += (b[i] + (a[i] - b[i]) * c) * (1 + (k - 1) * 0.05); set(n, qmul(qh, qaxis(ax, t * D))); }); });
-      const across = mul(norm(sub(g.palmN, mul(g.finger, 0.2))), 1); let t = 0; r.thumb.forEach((n, i) => { t += [14, 16, 18][i] * c; set(n, qmul(qh, qaxis(norm(add(ax, mul(across, 0.3))), t * D))); });
+      const tuck = norm(cross(sub(m.j['index' + s], m.j['pinky' + s]), g.finger)), mix = i => (b[i] + (a[i] - b[i]) * c) * D; let t = 0; r.thumb.forEach((n, i) => { t += mix(4) * [0.4, 0.8, 1][i]; set(n, qmul(qh, qmul(qaxis(tuck, mix(3) * [0.7, 1, 1][i]), qaxis(ax, t)))); });
     }
     const world = this.world ??= []; // rotation added to each bone's rest pose
     this.nodes.forEach((n, i) => {
@@ -45,7 +48,7 @@ export function detail(mat, height, k, tint = '') { // height, tint: GLSL using 
 }
 
 export async function loadClimber() {
-  const [j, bin] = await Promise.all([fetch('models/climber.json').then(r => r.json()), fetch('models/climber.bin').then(r => r.arrayBuffer())]);
+  const [j, bin] = await Promise.all([fetch(climberJson).then(r => r.json()), fetch(climberBin).then(r => r.arrayBuffer())]);
   const bones = j.bones.map(b => { const x = new THREE.Bone(); x.name = b.name; return x; });
   const nodes = j.bones.map((b, i) => { const p = b.parent; bones[i].position.fromArray(p < 0 ? b.head : sub(b.head, j.bones[p].head)); if (p >= 0) bones[p].add(bones[i]); return { name: b.name, bone: bones[i], parent: p, pos: b.head, quat: [0, 0, 0, 1] }; });
   const g = new THREE.Group(); g.add(bones[0]); g.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
@@ -75,7 +78,7 @@ export async function loadClimber() {
 
 const span = m => m.spine.reduce((t, v) => t + v[1], 0) + m.L.th + m.L.sk + m.L.ua + m.L.fa;
 export async function loadMuscles(like) { // like: the climber's measurements, so both figures are the same size
-  const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); const g = (await l.loadAsync('models/muscles.glb')).scene; g.updateMatrixWorld(true);
+  const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); const g = (await l.loadAsync(musclesGlb)).scene; g.updateMatrixWorld(true);
   const roles = JSON.parse(JSON.stringify(MUSCLE), (k, v) => typeof v === 'string' ? THREE.PropertyBinding.sanitizeNodeName(v) : v);
   const nodes = [], v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), hips = g.getObjectByName(roles.hips), base = { q: [0, 0, 0, 1], p: [0, 0, 0], s: 1 };
   if (hips.parent) { hips.parent.matrixWorld.decompose(v, q, s); Object.assign(base, { p: v.toArray(), q: q.toArray(), s: s.x }); }

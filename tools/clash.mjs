@@ -1,0 +1,4 @@
+// Do any accepted positions put one body part inside another? node tools/clash.mjs <problem>
+import { PROBLEMS } from '../src/problems.js'; import { clashes } from '../src/solve.js'; import { positions, check } from './audit.mjs';
+export function worst(id, phase) { const p = PROBLEMS.find(q => q.id === id), n = {}, r = { ok: 0, all: 0, why: {}, worst: {} }; for (const q of positions(p)) { if (phase && q.phase !== phase) continue; const { s, j } = check(p, q); r.all++; r.why[j.why] = (r.why[j.why] ?? 0) + 1; if (!j.ok) continue; r.ok++; for (const [, what, d, need] of clashes(s.o)) r.worst[what] = Math.max(r.worst[what] ?? 0, need - d); } return r; }
+if (process.argv[1].endsWith('clash.mjs')) { const r = worst(process.argv[2]); console.log(process.argv[2], `${r.ok}/${r.all} accepted`, JSON.stringify(r.why), 'deepest overlap cm', Object.entries(r.worst).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}`).join(', ')); }

@@ -1,7 +1,7 @@
 // Solve every foothold and technique choice for a problem and print what the numbers say.
 import fs from 'node:fs'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { SKIN, joints } from '../src/rigs.js'; import { measure, P } from '../src/body.js'; import { makeSetup, solve, usage } from '../src/solve.js'; import { PROBLEMS } from '../src/problems.js'; import { dot, len } from '../src/vec.js';
-const c = JSON.parse(fs.readFileSync(new URL('../public/models/climber.json', import.meta.url))), at = n => c.bones.find(b => b.name === n).head, m = measure(joints(SKIN, at, { L: c.markers.toeL, R: c.markers.toeR }));
+const c = JSON.parse(fs.readFileSync(new URL('../models/climber.json', import.meta.url))), at = n => c.bones.find(b => b.name === n).head, m = measure(joints(SKIN, at, { L: c.markers.toeL, R: c.markers.toeR }));
 if (isMainThread) {
   const jobs = []; for (const p of PROBLEMS.filter(p => !process.argv[2] || p.id === process.argv[2])) for (const [LF, RF] of [['f2', 'f1'], ['f1', 'f2'], [null, 'f1'], ['f1', null], [null, 'f2'], ['f2', null]]) for (const turn of ['square', 'right', 'left']) for (const flag of LF && RF ? ['-'] : ['side', 'back', 'inside']) for (const phase of ['start', 'reach']) jobs.push({ p: p.id, on: { ...p.start.on, LF, RF }, turn, flag, phase });
   const out = [], t0 = Date.now(); let next = 0; await Promise.all(Array.from({ length: 7 }, () => new Promise(res => { const w = new Worker(new URL(import.meta.url), { workerData: 1 }); const go = () => { if (next >= jobs.length) { w.terminate(); return res(); } const i = next++; w.once('message', r => { out[i] = r; go(); }); w.postMessage(jobs[i]); }; go(); })));

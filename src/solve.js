@@ -13,20 +13,27 @@ export const HOLDS = {
   sloper:   { name: 'Sloper',   axis: [0, 0.72, 0.30], half: 36, cap: 0.7, grip: 'sloper' },
   foot:     { name: 'Foothold', axis: [0, 0.92, 0.25], half: 50, cap: 1.6, grip: 'crimp' },
 };
+// Where the hold's body sits around the point the fingers hold, so hands meet its edge and not its middle: [right, up]. out: how far the knuckles stand off that point.
+const SIT = { jug: { at: [0, -0.083], out: 0.055 }, crimp: { at: [0, -0.023], out: 0.045 }, sideR: { at: [-0.030, -0.017], out: 0.045 }, sideL: { at: [0.030, -0.017], out: 0.045 }, sloper: { at: [0, -0.06], out: 0.06 }, foot: { at: [0, 0], out: 0.055 } };
+export const sit = h => SIT[h.type].at;
+const WIDE = { jug: 0.196, sloper: 0.22, crimp: 0.124, foot: 0.104, sideR: 0.072, sideL: 0.072 }; // metres across
+export const fitsTwo = h => WIDE[h.type] >= 0.17; // two hands side by side
+const CHIP = { axis: [0, 0.92, -0.30], half: 36, cap: 0.4, grip: 'crimp' }; // a foothold used as a hand hold: tiny, but you can pinch some weight on it
 const FOOT = { axis: [0, 0.92, 0.22], half: 50, cap: 1.6 }, SMEAR = { axis: [0, 0, 1], half: 34, cap: 0.35 };
 const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2]));
 
 export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
   const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge };
+  const hid = L => phase === 'reach' && mv.limb === L ? mv.to : state.on[L], match = !!hid('LH') && hid('LH') === hid('RH') && fitsTwo(H(hid('LH'))) && !state.drag?.limb.endsWith('H'); // both hands on one hold: side by side, sharing what it can take
   for (const L of LIMBS) {
     const hand = L[1] === 'H', moving = phase === 'reach' && mv.limb === L, h = H(moving ? mv.to : state.on[L]), drag = state.drag?.limb === L ? state.drag : null;
     if (drag || (hand && !h)) { // in the air: it has somewhere to be, but nothing to hold
       const [u, v] = drag ? drag.at : state.free?.[L] ?? [L === 'LH' ? -0.3 : 0.3, Math.max(1.5, (H(state.on[L === 'LH' ? 'RH' : 'LH'])?.v ?? 1.7) - 0.2)]; set[L] = hand ? { p: onWall(w, u, v, 0.05), f: w.V, grip: 'rest' } : { p: onWall(w, u, v, 0.03), free: 1, crossed: 0 };
     } else if (hand) {
-      const T = HOLDS[h.type], ax = T.axis, p = onWall(w, h.u, h.v, h.type === 'jug' ? 0.045 : 0.03), f = dir(w, [ax[0] * 0.85, Math.max(ax[1], 0.35), 0.0]);
-      set[L] = { p, f, grip: T.grip, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1), cost: 1 });
+      const T = h.type === 'foot' ? CHIP : HOLDS[h.type], ax = T.axis, p = onWall(w, h.u + (match ? (L === 'LH' ? -0.048 : 0.048) : 0), h.v + (h.type === 'foot' ? 0.029 : 0), h.type === 'jug' ? 0.045 : 0.03), f = dir(w, [ax[0] * 0.85, Math.max(ax[1], 0.35), 0.0]);
+      set[L] = { p, f, grip: T.grip, out: SIT[h.type].out, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1) * (match && phase === 'start' ? 0.6 : 1), cost: 1 });
     } else if (h) {
-      const p = onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : 0.045), 0.035); set[L] = { p, hold: h.id };
+      const p = onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : h.type === 'jug' ? -0.01 : 0.02), 0.035); set[L] = { p, hold: h.id };
       set.contacts.push({ id: L, p, edges: edges(dir(w, FOOT.axis), FOOT.half * deg), axis: dir(w, FOOT.axis), half: FOOT.half * deg, cap: FOOT.cap, cost: 0.12 });
     } else { if (set.flag) set[L] = { p: onWall(w, 0.2, 0.3, 0.2), free: 1, crossed: 0 }; else { set[L] = { flag: state.flag }; set.flag = L; } }
   }
@@ -37,6 +44,14 @@ export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
 
 const hinge = (x, a) => { const d = a - x; return d > 0 ? d * d : 0; }; // cost for x falling below a
 function segDist(a, b, c, d) { let best = Infinity; for (let i = 0; i <= 5; i++) { const p = lerp(a, b, i / 5), e = sub(d, c), t = clamp(dot(sub(p, c), e) / dot(e, e), 0, 1); best = Math.min(best, len(sub(p, mad(c, e, t)))); } return best; }
+
+// Parts that could pass through each other: [limb to blame, what it hits, metres apart, metres needed]. Each part is a line with the thickness of the flesh round it.
+export function clashes(o) {
+  const chest = o.spine.at(-1), r = []; for (const s of ['L', 'R']) {
+    const k = s === 'L' ? 'R' : 'L', el = o['el' + s], ha = o['hand' + s];
+    r.push([s + 'H', 'body', segDist(lerp(el, ha, 0.15), ha, o.pelvis, chest), 0.165], [s + 'H', 'thigh', segDist(el, ha, o['hip' + s], o['kn' + s]), 0.11], [s + 'H', 'thigh', segDist(el, ha, o['hip' + k], o['kn' + k]), 0.11], [s + 'H', 'head', segDist(el, ha, o.head, o.crown), 0.135], [s + 'F', 'chest', segDist(lerp(o['hip' + s], o['kn' + s], 0.7), o['kn' + s], lerp(o.pelvis, chest, 0.5), chest), 0.19]);
+  } r.push(['RH', 'other arm', segDist(o.elL, o.handL, o.elR, o.handR), 0.075]); return r;
+}
 
 export function assess(x, set, m) {
   const o = poseBody(x, set, m); if (set.smear) set.smear.p = o['toe' + set.flag[0]];
@@ -60,10 +75,11 @@ export function cost(x, set, m, out) {
   c += 500 * (hinge(segDist(o.hipL, o.knL, o.knR, o.ankR), 0.12) + hinge(segDist(o.hipR, o.knR, o.knL, o.ankL), 0.12) + hinge(segDist(o.knL, o.ankL, o.knR, o.ankR), 0.10) + hinge(len(sub(o.knL, o.knR)), 0.13));
   c += 300 * (hinge(len(sub(o.crown, o.elL)), 0.17) + hinge(len(sub(o.crown, o.elR)), 0.17));
   { const ft = ['LF', 'RF'].filter(L => set[L].hold).map(L => V(set[L].p)); if (ft.length) c += 7 * hinge(V(o.pelvis) - Math.max(...ft), 0.30); } // nobody rests with their hips below their feet
+  for (const [, , d, need] of o.clash = clashes(o)) c += 7000 * hinge(d, need);
   // wrists: free in the middle of their range, then rapidly impossible
-  { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
+  { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85) + 200 * hinge(-e, -1); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
   // ankles, knees and hip sockets: the same
-  for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
+  for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88) + 200 * hinge(-e, -1); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
   // comfort: hips and back within normal range
   const Q = qinv(o.q.hips); for (const [s, g] of [['L', 1], ['R', -1]]) { const t = rot(Q, norm(sub(o['kn' + s], o['hip' + s]))), ab = Math.atan2(t[0] * g, Math.hypot(t[1], t[2])), cross_ = set.flag === s + 'F' && set[s + 'F'].flag !== 'side'; c += 6 * hinge(t[2], -0.30) * 4 + 16 * hinge(-ab, -0.85) + 8 * hinge(ab, cross_ ? -0.75 : -0.25) + 8 * hinge(-t[1], -0.55); }
   const sq = (i, a, k, z = 0) => { const d = (x[i] - z) / a; c += k * d * d; };

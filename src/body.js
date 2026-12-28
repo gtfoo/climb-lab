@@ -54,7 +54,7 @@ export function poseBody(x, set, m) {
   for (const s of ['L', 'R']) {
     const g = m[s], sg = s === 'L' ? 1 : -1, out = rot(C, [sg, 0, 0]), H = set[s + 'H'];
     // arm: the grip point fixes the hand, the hand fixes the wrist
-    const f = rot(qaxis(w.N, x[P['hd' + s]] ?? 0), norm(H.f)), wrist = o['wrist' + s] = add(mad(H.p, f, -(g.palm + 0.028)), mul(w.N, 0.030));
+    const f = rot(qaxis(w.N, x[P['hd' + s]] ?? 0), norm(H.f)), wrist = o['wrist' + s] = add(mad(H.p, f, -(g.palm + 0.028)), mul(w.N, H.out ?? 0.030));
     const cl = add(top, rot(C, g.clav)), sh0 = add(cl, rot(C, g.sh)), rise = clamp(dot(norm(sub(wrist, sh0)), up), 0, 1), push = clamp(dot(norm(sub(wrist, sh0)), fwd), 0, 1);
     const qc = o.q['clav' + s] = qmul(qaxis(rot(C, Z), sg * 0.42 * rise), qmul(qaxis(up, -sg * 0.22 * push), C)), sh = o['sh' + s] = add(cl, rot(qc, g.sh));
     const A = limb(sh, wrist, g.ua, g.fa, add(add(mul(up, -0.75), mul(out, 0.6)), mul(fwd, -0.35)), sg * x[P['el' + s]]);

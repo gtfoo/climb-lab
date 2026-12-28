@@ -1,7 +1,7 @@
 // Move holds around and list which techniques work, to place holds where technique decides the outcome.
 import fs from 'node:fs'; import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { SKIN, joints } from '../src/rigs.js'; import { measure, P } from '../src/body.js'; import { makeSetup, solve } from '../src/solve.js'; import { judge } from '../src/judge.js'; import { PROBLEMS } from '../src/problems.js';
-const c = JSON.parse(fs.readFileSync(new URL('../public/models/climber.json', import.meta.url))), at = n => c.bones.find(b => b.name === n).head, m = measure(joints(SKIN, at, { L: c.markers.toeL, R: c.markers.toeR }));
+const c = JSON.parse(fs.readFileSync(new URL('../models/climber.json', import.meta.url))), at = n => c.bones.find(b => b.name === n).head, m = measure(joints(SKIN, at, { L: c.markers.toeL, R: c.markers.toeR }));
 if (isMainThread) {
   const which = process.argv[2], jobs = [], rows = [];
   const tech = which === 'barn-door' ? [['f2', 'f1', 'square', '-'], [null, 'f1', 'square', 'side'], [null, 'f1', 'square', 'back'], [null, 'f1', 'square', 'inside'], [null, 'f1', 'right', 'back'], [null, 'f1', 'left', 'inside'], ['f1', null, 'square', 'side'], ['f1', null, 'left', 'side'], ['f1', null, 'square', 'back']]

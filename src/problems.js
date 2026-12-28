@@ -7,7 +7,7 @@ export const PROBLEMS = [
   { id: 'hip-turn', name: 'The long reach', angle: 32, colour: '#1f7fd1', move: { limb: 'RH', to: 'top' }, sel: 'LF', eye: 1.62,
     goal: 'Reach the top hold with your right hand. The left-hand crimp is small, so it can only hold a little over half your weight.',
     hints: ['Square to the wall, your knees push your hips away from it, and your arm pays for that.', 'Bring the hip on your reaching side in close to the wall.', 'Turn your right hip in. To take even more off your hand, take your left foot off and balance with that leg.'],
-    holds: [ { id: 'a', type: 'crimp', size: 0.92, u: -0.15, v: 2.15 }, { id: 'b', type: 'crimp', u: 0.18, v: 2.07 }, { id: 'f1', type: 'foot', u: -0.45, v: 0.95 }, { id: 'f2', type: 'foot', u: 0.30, v: 1.10 }, { id: 'top', type: 'jug', u: 0.50, v: 2.84 } ],
+    holds: [ { id: 'a', type: 'crimp', size: 0.92, u: -0.15, v: 2.15 }, { id: 'b', type: 'crimp', u: 0.18, v: 2.07 }, { id: 'f1', type: 'foot', u: -0.45, v: 0.95 }, { id: 'f2', type: 'foot', u: 0.30, v: 1.10 }, { id: 'top', type: 'jug', u: 0.50, v: 2.88 } ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } },
 ];
 

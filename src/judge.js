@@ -1,9 +1,9 @@
 // Turns a solved reach into a verdict a climber would recognise.
 import { dot, len, sub, cross, norm } from './vec.js';
-import { usage } from './solve.js';
+import { usage, clashes } from './solve.js';
 import { LEG } from './body.js';
 export const NAME = { LH: 'left hand', RH: 'right hand', LF: 'left foot', RF: 'right foot' };
-export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, leg: 10 };
+export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, leg: 10, clash: 0.035 };
 // Turn left over about the line through the one hand and one foot still on. No grip can stop that turn, so it is a true barn door.
 function hingeTurn(o, set) { const on = set.contacts.filter(c => !c.smear); if (on.length !== 2) return 0; const a = norm(sub(on[0].p, on[1].p)); return dot(a, o.bal.turn) + dot(a, cross(sub(o.com, on[1].p), o.bal.net)); }
 export function judge(sol) {
@@ -13,10 +13,12 @@ export function judge(sol) {
   r.arm = Math.max(len(o.torque.elL), len(o.torque.elR)); r.hands = (u.LH?.force ?? 0) + (u.RH?.force ?? 0); r.feet = (u.LF?.force ?? 0) + (u.RF?.force ?? 0);
   const worst = Object.entries(u).sort((a, b) => b[1].load - a[1].load)[0];
   const bent = set.contacts.filter(c => c.id[1] === 'F' && !c.smear).flatMap(c => Object.entries(LEG).map(([k, [lo, hi]]) => { const a = o.legs[c.id[0]][k]; return [c.id, k, a, Math.max(lo - a, a - hi)]; })).filter(b => b[3] > LIMIT.leg).sort((a, b) => b[3] - a[3])[0]; // a standing leg bent further than it goes
+  const hit = clashes(o).map(([L, what, d, need]) => [L, what, need - d]).filter(c => c[2] > LIMIT.clash).sort((a, b) => b[2] - a[2])[0]; // overlap deeper than soft flesh gives
   const on = set.contacts.filter(c => !c.smear).map(c => c.id[1]);
   if (!on.includes('H')) r.why = 'hands'; else if (!on.includes('F')) r.why = 'feet';
   else if (r.short > LIMIT.gap) { r.why = 'reach'; r.limb = Object.entries(o.gap).sort((a, b) => b[1] - a[1])[0][0]; }
   else if (bent) { r.why = 'leg'; r.limb = bent[0]; r.joint = bent[1]; r.angle = bent[2]; }
+  else if (hit) { r.why = 'clash'; r.limb = hit[0]; r.into = hit[1]; }
   else if (r.swing > LIMIT.miss) { r.why = Math.abs(hingeTurn(o, set)) > 0.008 ? 'swing' : 'peel'; r.limb = set.phase === 'reach' ? (mover === 'LH' ? 'RH' : 'LH') : (u.LH?.use ?? 0) > (u.RH?.use ?? 0) ? 'LH' : 'RH'; }
   else if (worst[1].load > 1) { r.why = 'grip'; r.limb = worst[0]; }
   else if (r.arm > LIMIT.elbow) { r.why = 'arm'; r.limb = len(o.torque.elL) > len(o.torque.elR) ? 'LH' : 'RH'; }

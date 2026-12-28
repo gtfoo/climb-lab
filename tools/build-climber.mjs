@@ -1,8 +1,8 @@
 // Builds the clothed climber from MakeHuman's CC0 base mesh.
-//   node tools/build-climber.mjs  ->  public/models/climber.json + climber.bin
+//   node tools/build-climber.mjs  ->  models/climber.json + climber.bin
 // Everything is in metres, Y up, facing +Z, rest pose. Bones have identity rest rotation.
 import fs from 'node:fs';
-const A = new URL('../assets-src/makehuman/', import.meta.url), OUT = new URL('../public/models/', import.meta.url);
+const A = new URL('../assets-src/makehuman/', import.meta.url), OUT = new URL('../models/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, A), 'utf8');
 
 // ---------- base mesh ----------

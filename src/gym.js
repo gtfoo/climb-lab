@@ -42,7 +42,7 @@ export function holdMesh(type, colour, seed = 1) {
 }
 
 export function buildGym(renderer, scene) {
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.34; scene.background = new THREE.Color('#b9b6ae'); scene.fog = new THREE.Fog('#b9b6ae', 9, 20);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.34; scene.background = new THREE.Color('#b9b6ae'); scene.fog = new THREE.Fog('#b9b6ae', 17, 42);
   const sun = new THREE.DirectionalLight('#fff0d8', 3.3); sun.position.set(-2.6, 5.6, 5.2); sun.target.position.set(0, 1.3, 0.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.8, right: 2.8, top: 3, bottom: -2.6, near: 1, far: 13 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 5; scene.add(sun, sun.target);
   const fill = new THREE.DirectionalLight('#cfe0ff', 0.7); fill.position.set(4, 3, 4); scene.add(fill, new THREE.HemisphereLight('#ffffff', '#5d6570', 0.4));
   const wall = new THREE.Group(); scene.add(wall); // local x = right, y = up the wall, z = out of it

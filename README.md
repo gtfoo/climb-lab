@@ -25,7 +25,7 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 
 ## Licences
 - Climber: MakeHuman base mesh, CC0 (`assets-src/makehuman/LICENSE.ASSETS.md`). `npm run model` rebuilds it.
-- Muscle figure (`public/models/muscles.glb`): copied from the exercise-anatomy project. Adapted from BodyParts3D
+- Muscle figure (`models/muscles.glb`): copied from the exercise-anatomy project. Adapted from BodyParts3D
   (The Database Center for Life Science, CC BY-SA 2.1 Japan) via Z-Anatomy (CC BY-SA 4.0). Keep the credit line
   on the page; adapted versions of this file must stay CC BY-SA.
 

@@ -1,0 +1,78 @@
+# Test, build and rsync dist/ to the server. Caddy serves the directory, so nothing restarts.
+# Until the deploy key and server secrets are all set, the deploy steps are skipped and the run stays green.
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Is the deploy configured?
+        id: cfg
+        env:
+          HOST: ${{ secrets.DROPLET_HOST }}
+          KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          KNOWN: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+          APP_DIR: ${{ secrets.DROPLET_APP_DIR }}
+        run: |
+          missing=""
+          for v in HOST KEY KNOWN APP_DIR; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ -n "$missing" ]; then
+            echo "::notice::Not deployed: still missing$missing. Tests and build passed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure SSH
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.DROPLET_HOST }}
+          PORT: ${{ secrets.DROPLET_PORT || '22' }}
+          DEPLOY_USER: ${{ secrets.DROPLET_USER || 'deploy' }}
+          KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          KNOWN: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/id_deploy)
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          printf 'Host droplet\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  BatchMode yes\n' "$HOST" "$PORT" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Ship
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          APP_DIR: ${{ secrets.DROPLET_APP_DIR }}
+        run: |
+          test -s dist/index.html
+          rsync -az --delete -e ssh dist/ "droplet:$APP_DIR/out/"
+
+      # A page can load while all its files are missing, so check a script and a model too.
+      - name: Is it live?
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          site=https://climb-lab.gtfoo.com
+          if ! curl -fsS --retry 3 --max-time 20 "$site/" -o live.html; then
+            echo "::warning::Files shipped, but $site is not serving yet."; exit 0
+          fi
+          cmp live.html dist/index.html
+          for f in dist/assets/index-*.js dist/assets/climber-*.bin; do
+            curl -fsS --retry 3 --max-time 30 -o /dev/null "$site/${f#dist/}"
+          done
