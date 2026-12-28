@@ -1,0 +1,3 @@
+// No position the player can choose may bend a wrist or forearm further than a person can.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { PROBLEMS } from '../src/problems.js'; import { WRIST } from '../src/body.js'; import { positions, check } from '../tools/audit.mjs';
+export const jointTest = (id, phase) => test(`${id}, ${phase}: wrists stay within human range in every position`, () => { const p = PROBLEMS.find(q => q.id === id); let n = 0; for (const q of positions(p)) { if (q.phase !== phase) continue; const { w } = check(p, q); for (const s of ['L', 'R']) for (const k in WRIST) { n++; assert.ok(Math.abs(w[s][k]) <= WRIST[k] * 1.05, `${s} hand ${k} ${w[s][k].toFixed(0)} deg at ${JSON.stringify(q)}`); } } assert.equal(n, 252); });

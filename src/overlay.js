@@ -1,0 +1,28 @@
+// Forces drawn in the scene: centre of gravity, the push from each hold, and the swing when nothing stops it.
+import * as THREE from 'three';
+import { len, norm, mul, add } from './vec.js';
+const ramp = [[0, '#23b26b'], [0.55, '#e8c22b'], [0.85, '#f07a1c'], [1, '#e5232b']];
+export function useColour(u) { const c = new THREE.Color(); for (let i = 1; i < ramp.length; i++) if (u <= ramp[i][0] || i === ramp.length - 1) { const [a, ca] = ramp[i - 1], [b, cb] = ramp[i]; return c.set(ca).lerp(new THREE.Color(cb), Math.min(1, Math.max(0, (u - a) / (b - a)))); } return c; }
+const mat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, opacity: o, toneMapped: false });
+const Y = new THREE.Vector3(0, 1, 0);
+class Arrow {
+  constructor() { this.g = new THREE.Group(); this.m = mat('#fff'); this.e = mat('#101214', 0.75); const s = new THREE.CylinderGeometry(1, 1, 1, 16).translate(0, 0.5, 0), h = new THREE.ConeGeometry(1, 1, 20).translate(0, 0.5, 0); this.p = [new THREE.Mesh(s, this.e), new THREE.Mesh(h, this.e), new THREE.Mesh(s, this.m), new THREE.Mesh(h, this.m)]; this.p.forEach((x, i) => { x.renderOrder = 20 + i; this.g.add(x); }); }
+  set(p, v, colour, r = 0.011) { const l = len(v); this.g.visible = l > 0.02; if (!this.g.visible) return; this.g.position.set(...p); this.g.quaternion.setFromUnitVectors(Y, new THREE.Vector3(...norm(v))); const hd = Math.min(0.075, l * 0.5), b = l - hd, o = 0.004; this.p[0].scale.set(r + o, b + o, r + o); this.p[1].scale.set(r * 2.5 + o * 1.6, hd + o * 3, r * 2.5 + o * 1.6); this.p[1].position.y = b - o; this.p[2].scale.set(r, b, r); this.p[3].scale.set(r * 2.5, hd, r * 2.5); this.p[3].position.y = b; this.m.color.copy(colour); }
+}
+export const LEN = 0.62; // metres of arrow for one body weight
+export class Overlay {
+  constructor(scene) {
+    this.g = new THREE.Group(); scene.add(this.g); this.arrows = {}; for (const k of ['LH', 'RH', 'LF', 'RF', 'W']) this.g.add((this.arrows[k] = new Arrow()).g);
+    this.ball = new THREE.Group(); const o = new THREE.Mesh(new THREE.SphereGeometry(0.043, 28, 20), mat('#101214', 0.9)), w = new THREE.Mesh(new THREE.SphereGeometry(0.037, 28, 20), mat('#ffffff')); const q = new THREE.Mesh(new THREE.SphereGeometry(0.0375, 28, 20, 0, Math.PI / 2, 0, Math.PI / 2), mat('#101214')), q2 = q.clone(), q3 = q.clone(), q4 = q.clone(); q2.rotation.y = Math.PI; q3.rotation.set(Math.PI, 0, 0); q4.rotation.set(Math.PI, Math.PI, 0); [o, w, q, q2, q3, q4].forEach((x, i) => { x.renderOrder = 30 + Math.min(i, 2); this.ball.add(x); }); this.g.add(this.ball);
+    this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 8).translate(0, -0.5, 0), mat('#ffffff', 0.85)); this.line.renderOrder = 18; this.disc = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.065, 40).rotateX(-Math.PI / 2), mat('#ffffff', 0.95)); this.disc.renderOrder = 18; this.g.add(this.line, this.disc);
+    this.axis = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 8), mat('#e5232b', 0.9)); this.axis.renderOrder = 19; this.swing = new THREE.Group(); const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.012, 10, 40, Math.PI * 0.75), mat('#e5232b')), tip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.09, 18), mat('#e5232b')); const a = Math.PI * 0.75; tip.position.set(0.34 * Math.cos(a), 0.34 * Math.sin(a), 0); tip.rotation.z = a; [arc, tip].forEach(x => { x.renderOrder = 19; this.swing.add(x); }); this.g.add(this.axis, this.swing);
+    this.ghost = new THREE.Group(); this.gball = new THREE.Mesh(new THREE.SphereGeometry(0.032, 24, 16), mat('#7fd3ff', 0.75)); this.gball.renderOrder = 17; this.garrows = {}; for (const k of ['LH', 'RH', 'LF', 'RF']) { this.garrows[k] = new Arrow(); this.garrows[k].m.opacity = 0.55; this.garrows[k].e.opacity = 0.15; this.ghost.add(this.garrows[k].g); } this.ghost.add(this.gball); this.ghost.visible = false; this.g.add(this.ghost);
+  }
+  update(o, use, show, floor = 0) {
+    for (const k of ['LH', 'RH', 'LF', 'RF']) { const F = o.force[k], c = o.set.contacts.find(c => c.id === k); if (F && c && show.forces) this.arrows[k].set(c.p, mul(F, LEN), useColour(use[k]?.use ?? 0)); else this.arrows[k].g.visible = false; }
+    const c = o.com; this.ball.visible = this.line.visible = this.disc.visible = show.cog; this.ball.position.set(...c); this.line.position.set(...c); this.line.scale.y = Math.max(0.01, c[1] - floor); this.disc.position.set(c[0], floor + 0.004, c[2]); if (show.cog && show.forces) this.arrows.W.set(c, [0, -LEN * 0.55, 0], new THREE.Color('#ffffff'), 0.008); else this.arrows.W.g.visible = false;
+    const on = show.forces && o.bal.miss > 0.02 && o.set.contacts.length > 1; this.axis.visible = this.swing.visible = on;
+    if (on) { const h = o.set.contacts.find(q => q.id[1] === 'H'), f = o.set.contacts.find(q => q.id[1] === 'F' && !q.smear) ?? o.set.contacts[1]; if (h && f) { const a = new THREE.Vector3(...h.p), b = new THREE.Vector3(...f.p), d = a.clone().sub(b), l = d.length(); d.normalize(); this.axis.position.copy(a).add(b).multiplyScalar(0.5); this.axis.quaternion.setFromUnitVectors(Y, d); this.axis.scale.y = l + 0.3; const s = Math.sign(d.dot(new THREE.Vector3(...o.bal.turn))) || 1; this.swing.position.copy(this.axis.position).addScaledVector(d, 0.12); this.swing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.multiplyScalar(s)); } }
+  }
+  keep(o, use) { this.ghost.visible = !!o; if (!o) return; this.gball.position.set(...o.com); for (const k in this.garrows) { const F = o.force[k], c = o.set.contacts.find(c => c.id === k); if (F && c) this.garrows[k].set(c.p, mul(F, LEN), new THREE.Color('#7fd3ff'), 0.008); else this.garrows[k].g.visible = false; } }
+}

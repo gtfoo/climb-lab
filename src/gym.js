@@ -1,0 +1,63 @@
+// The gym: panelled wall, holds, mats and light. Everything is generated, there are no image files.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { detail } from './figure.js';
+
+const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
+function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }
+function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+// one 1.2 m panel: textured paint, bolt holes every 20 cm, scuffs and old chalk
+function panel(seed, tone) {
+  const r = rnd(seed), N = 1024;
+  const col = canvas(N, N, g => {
+    g.fillStyle = tone; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 26000; i++) { const a = r(); g.fillStyle = `rgba(${a > 0.5 ? '255,255,255' : '40,38,34'},${0.025 + r() * 0.035})`; g.fillRect(r() * N, r() * N, 1 + r() * 2.5, 1 + r() * 2.5); }
+    for (let i = 0; i < 22; i++) { const x = r() * N, y = r() * N, R = 30 + r() * 110, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(250,248,243,${0.10 + r() * 0.16})`); q.addColorStop(1, 'rgba(250,248,243,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
+    for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(30,28,28,${0.05 + r() * 0.13})`; g.lineWidth = 2 + r() * 7; g.lineCap = 'round'; const x = r() * N, y = r() * N; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (r() - 0.5) * 60, y + 20 + r() * 40, x + (r() - 0.5) * 50, y + 30 + r() * 90); g.stroke(); }
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const x = (i + 0.5) * N / 6, y = (j + 0.5) * N / 6; g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(x + 1, y + 1.5, 7.5, 0, 7); g.fill(); g.fillStyle = '#1b1a19'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(25,24,22,.75)'; g.lineWidth = 3; g.strokeRect(0, 0, N, N);
+    for (const [x, y] of [[40, 40], [N - 40, 40], [40, N - 40], [N - 40, N - 40]]) { g.fillStyle = '#8b8a86'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
+  });
+  const bump = canvas(512, 512, g => { g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 52000; i++) { const v = 90 + r() * 90 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 512, r() * 512, 1.6, 1.6); } });
+  return new THREE.MeshStandardMaterial({ map: tex(col), bumpMap: tex(bump, false), bumpScale: 0.9, roughness: 0.88 });
+}
+
+const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], foot: [0.052, 0.034, 0.046] };
+export function holdMesh(type, colour, seed = 1) {
+  const r = rnd(seed * 977 + 13), s = HSHAPE[type], g = new THREE.SphereGeometry(1, 56, 40), p = g.attributes.position, ph = [r() * 9, r() * 9, r() * 9, r() * 9], v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const sq = 1 / Math.pow(Math.abs(v.x) ** 2.7 + Math.abs(v.y) ** 2.7 + Math.abs(v.z) ** 2.7, 1 / 2.7); v.multiplyScalar(sq);
+    const wob = 1 + 0.07 * Math.sin(v.x * 3 + ph[0]) + 0.05 * Math.sin(v.y * 4 + ph[1]) + 0.035 * Math.sin(v.x * 7 + v.z * 5 + ph[2]); let x = v.x * s[0] * wob, y = v.y * s[1] * wob, z = Math.max(v.z, -0.05) * s[2] * wob;
+    const taper = 1 - 0.28 * Math.max(0, v.z); x *= taper; if (type !== 'jug') y *= taper;
+    if (type === 'jug' && v.y > 0) { const k = Math.exp(-((v.z - 0.38) ** 2) / 0.07) * Math.max(0, 1 - v.x * v.x); y -= k * s[1] * 1.05 * v.y; } // the bucket behind the lip
+    if (type === 'sideR' && v.x > 0) x -= Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
+    if (type === 'sideL' && v.x < 0) x += Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
+    p.setXYZ(i, x, y, Math.max(z, 0));
+  }
+  g.computeVertexNormals();
+  const m = detail(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.72 }), 'n3(vRest*900.)*.7+n3(vRest*350.)*.8', 0.0006, 'float ch=smoothstep(.0,.03,vRest.y)*.55*n3(vRest*70.)+.12*n3(vRest*30.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.92,.89),clamp(ch,0.,.5));');
+  const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true;
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type !== 'foot') o.add(bolt); return o;
+}
+
+export function buildGym(renderer, scene) {
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.34; scene.background = new THREE.Color('#b9b6ae'); scene.fog = new THREE.Fog('#b9b6ae', 9, 20);
+  const sun = new THREE.DirectionalLight('#fff0d8', 3.3); sun.position.set(-2.6, 5.6, 5.2); sun.target.position.set(0, 1.3, 0.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.8, right: 2.8, top: 3, bottom: -2.6, near: 1, far: 13 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 5; scene.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight('#cfe0ff', 0.7); fill.position.set(4, 3, 4); scene.add(fill, new THREE.HemisphereLight('#ffffff', '#5d6570', 0.4));
+  const wall = new THREE.Group(); scene.add(wall); // local x = right, y = up the wall, z = out of it
+  const mats = [panel(3, '#cfcac0'), panel(8, '#cbc6bc'), panel(21, '#d2cdc4')]; const pg = new THREE.PlaneGeometry(1.2, 1.2), rows = [];
+  for (let i = -3; i < 4; i++) for (let j = 0; j < 8; j++) { const e = new THREE.Mesh(pg, mats[(i * 5 + j * 3 + 21) % 3]); e.position.set(i * 1.2, j * 1.2 + 0.6 - 0.15, 0); e.receiveShadow = true; e.userData.v = j * 1.2 - 0.15; rows.push(e); wall.add(e); }
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: '#8d7350', roughness: 0.8 })); trim.position.set(0, 4.72, 0); trim.castShadow = true; wall.add(trim);
+  // other people's problems, off to the sides
+  const r = rnd(77), cs = ['#e2b007', '#3f8f4f', '#7a4aa0', '#e07a1f', '#2b2b2e', '#d85c8a']; const deco = new THREE.Group(); wall.add(deco);
+  for (let i = 0; i < 92; i++) { const side = i % 2 ? 1 : -1, t = ['jug', 'crimp', 'sloper', 'foot', 'foot', 'sideR'][r() * 6 | 0], c = Math.floor(r() * 3) + (side > 0 ? 3 : 0), e = holdMesh(t, cs[c], i + 5); e.position.set(side * (1.05 + r() * 2.6), 0.3 + r() * 4.1 + (i < 46 ? 0 : 4.5), 0); e.rotation.z = (r() - 0.5) * 1.6; const k = 0.8 + r() * 0.7; e.scale.setScalar(k); deco.add(e); }
+  // mats
+  const vinyl = (c, s) => detail(new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }), 'n3(vRest*160.)*.6+n3(vRest*vec3(3.,1.,3.))*14.', 0.0009, `float sm=n3(vRest*vec3(2.,1.,2.)+${s}.); diffuseColor.rgb=mix(diffuseColor.rgb*.88,vec3(.8,.8,.78),sm*.05);`);
+  for (let i = -3; i < 4; i++) for (let j = 0; j < 3; j++) { const e = new THREE.Mesh(new THREE.BoxGeometry(1.485, 0.3, 1.985), vinyl((i + j) & 1 ? '#1f3d55' : '#24465f', i + j * 3)); e.position.set(i * 1.5, -0.155, j * 2 + 0.4); e.receiveShadow = true; scene.add(e); }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: '#6f6b64', roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.3; floor.receiveShadow = true; scene.add(floor);
+  // the room behind the camera and to the sides
+  const plaster = new THREE.MeshStandardMaterial({ color: '#c9c5bb', roughness: 0.95 }); for (const x of [-5.6, 5.6]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), plaster); e.position.set(x, 6.7, 4.5); e.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; e.receiveShadow = true; scene.add(e); }
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 14), plaster); back.position.set(0, 6.7, 11); back.rotation.y = Math.PI; scene.add(back);
+  return { wall, sun, light(y) { sun.position.y = 4.3 + y; sun.target.position.y = y; }, rise(h) { const n = Math.max(4, Math.ceil((h + 0.15) / 1.2)), top = n * 1.2 - 0.15; for (const e of rows) e.visible = e.userData.v < top - 0.1; for (const e of deco.children) e.visible = e.position.y < top - 0.15; trim.position.y = top + 0.07; }, tilt(deg) { wall.rotation.x = deg * Math.PI / 180; } };
+}

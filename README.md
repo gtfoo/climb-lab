@@ -1,0 +1,47 @@
+# Climb Lab
+
+Work out the beta before you climb. Set your feet, hips and free leg, make the move, and see your centre of
+gravity and the load on every hold. Two problems so far: the barn door (flagging) and the long reach (hip turn).
+
+```bash
+npm install
+npm run dev      # http://127.0.0.1:4020
+npm test         # physics checks, and the expected outcome of each technique
+npm run build    # static site in dist/
+```
+
+## How it works
+- `src/body.js`: the jointed body. Pose numbers plus holds give joint positions and bone rotations.
+- `src/forces.js`: which pushes at the holds keep that body still, asking least of the grips.
+- `src/solve.js`: searches for the pose a climber would settle into. Hold types and their limits are here.
+- `src/judge.js`: turns the result into stuck it, barn door, out of reach, or hand came off.
+- `src/effort.js`: muscle colours, estimated from the turning load at each joint.
+- `src/problems.js`: the problems. Hold positions are metres across and up the wall.
+- `tools/scan.mjs`: lists which techniques work for a hold layout. Use it when setting a new problem.
+
+## What the numbers are not
+Hold strengths, joint limits and the 1.75 m average body are reasonable guesses, not measurements. Moves are
+judged as held positions, so momentum (dynos, deadpoints) is not modelled.
+
+## Licences
+- Climber: MakeHuman base mesh, CC0 (`assets-src/makehuman/LICENSE.ASSETS.md`). `npm run model` rebuilds it.
+- Muscle figure (`public/models/muscles.glb`): copied from the exercise-anatomy project. Adapted from BodyParts3D
+  (The Database Center for Life Science, CC BY-SA 2.1 Japan) via Z-Anatomy (CC BY-SA 4.0). Keep the credit line
+  on the page; adapted versions of this file must stay CC BY-SA.
+
+## Dragging, falling and "Why?"
+
+- Drag a hand, a foot or the hips with a mouse or a finger. The grabbed part follows the pointer and the body is re-solved in a worker (about 15 to 40 ms each on a laptop CPU). Dragging empty wall turns the view. The hips move in the plane facing you, so turn the view side-on to move them in or out.
+- Let go near a hold to grab it. If the position can't be held (out of reach, swinging, a hand peeling off or overloaded, an arm giving out, no hands or no feet on), the climber falls. "Why?" puts them back at the failure and explains it. "Go back" returns to the last position that held.
+- The muscle view shows idle muscles in flat grey; yellow to dark red means more work. Idle muscles over a hard-working deep one turn see-through. This is an estimate from joint loads, not a measurement.
+- `node tools/drag.mjs <cross|barn|hips|misc|feet|two|muscles|far> [touch]` drives the page with real mouse or touch events. It needs the dev server running.
+
+## Walls, moves and controls
+
+- `src/problems.js` holds two single-move lessons, four boulders (V0 to V5) and two roped climbs (5c, 6b+). Grades are estimates. `node tools/climb.mjs <id> v` has the model climber climb a wall and prints its beta and loads; `test/climb-*.test.js` fails if a wall can't be topped.
+- A move is a hand and a hold. Choose them under "Reach with" and press "Make the move", or drag that hand to the hold: both run the same check. A fall puts you back at the last position that held.
+- `src/beta.js` finds the smallest change of feet, hips or free leg that makes a reach work. Climbs use it for hints.
+- Controls: Drag only, Buttons only, or Drag + buttons. Small screens start in Drag only, others in both; the choice is remembered. In Drag only, tap a crossed free foot to switch it between behind and in front.
+- The tutorial opens on the first visit and from "How to play". `tools/drag.mjs teach` plays it.
+- Legs have limits too: ankle, foot roll, knee twist and hip roll (`LEG` in `src/body.js`). A standing leg past them is refused as "Leg can't bend that way". `tools/legs.mjs` measures them; add positions people report as impossible to `REPORTED` there, and `test/legs.test.js` keeps them fixed.
+- Each foot turns by itself, or can be set to toes in, at the wall or out. In Drag only, tap a standing foot to cycle through them.

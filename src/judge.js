@@ -1,0 +1,25 @@
+// Turns a solved reach into a verdict a climber would recognise.
+import { dot, len, sub, cross, norm } from './vec.js';
+import { usage } from './solve.js';
+import { LEG } from './body.js';
+export const NAME = { LH: 'left hand', RH: 'right hand', LF: 'left foot', RF: 'right foot' };
+export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, leg: 10 };
+// Turn left over about the line through the one hand and one foot still on. No grip can stop that turn, so it is a true barn door.
+function hingeTurn(o, set) { const on = set.contacts.filter(c => !c.smear); if (on.length !== 2) return 0; const a = norm(sub(on[0].p, on[1].p)); return dot(a, o.bal.turn) + dot(a, cross(sub(o.com, on[1].p), o.bal.net)); }
+export function judge(sol) {
+  const { o, set } = sol, u = usage(sol), mover = set.move.limb, r = { ok: false, use: u };
+  r.gaps = Object.fromEntries(Object.entries(o.gap).map(([k, v]) => [k, v])); r.short = Math.max(...Object.values(o.gap));
+  r.swing = o.bal.miss; r.turn = dot(o.bal.turn, set.wall.V); r.out = r.turn > 0 ? 'left' : 'right';
+  r.arm = Math.max(len(o.torque.elL), len(o.torque.elR)); r.hands = (u.LH?.force ?? 0) + (u.RH?.force ?? 0); r.feet = (u.LF?.force ?? 0) + (u.RF?.force ?? 0);
+  const worst = Object.entries(u).sort((a, b) => b[1].load - a[1].load)[0];
+  const bent = set.contacts.filter(c => c.id[1] === 'F' && !c.smear).flatMap(c => Object.entries(LEG).map(([k, [lo, hi]]) => { const a = o.legs[c.id[0]][k]; return [c.id, k, a, Math.max(lo - a, a - hi)]; })).filter(b => b[3] > LIMIT.leg).sort((a, b) => b[3] - a[3])[0]; // a standing leg bent further than it goes
+  const on = set.contacts.filter(c => !c.smear).map(c => c.id[1]);
+  if (!on.includes('H')) r.why = 'hands'; else if (!on.includes('F')) r.why = 'feet';
+  else if (r.short > LIMIT.gap) { r.why = 'reach'; r.limb = Object.entries(o.gap).sort((a, b) => b[1] - a[1])[0][0]; }
+  else if (bent) { r.why = 'leg'; r.limb = bent[0]; r.joint = bent[1]; r.angle = bent[2]; }
+  else if (r.swing > LIMIT.miss) { r.why = Math.abs(hingeTurn(o, set)) > 0.008 ? 'swing' : 'peel'; r.limb = set.phase === 'reach' ? (mover === 'LH' ? 'RH' : 'LH') : (u.LH?.use ?? 0) > (u.RH?.use ?? 0) ? 'LH' : 'RH'; }
+  else if (worst[1].load > 1) { r.why = 'grip'; r.limb = worst[0]; }
+  else if (r.arm > LIMIT.elbow) { r.why = 'arm'; r.limb = len(o.torque.elL) > len(o.torque.elR) ? 'LH' : 'RH'; }
+  else { r.ok = true; r.why = 'ok'; }
+  r.mover = mover; return r;
+}

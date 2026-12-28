@@ -1,0 +1,126 @@
+// Finds the pose a climber would settle into: holds and technique fixed, everything else free.
+import { add, sub, mul, mad, dot, cross, len, norm, clamp, rot, qinv, lerp } from './vec.js';
+import { poseBody, wristAngles, WRIST, legAngles, LEG, onWall, wallFrame, P, NP, LIMBS } from './body.js';
+import { balance, edges } from './forces.js';
+
+const deg = Math.PI / 180;
+// Pull directions are in wall terms [right, up, out]: the way the hold pushes back on the climber.
+export const HOLDS = {
+  jug:      { name: 'Jug',      axis: [0, 0.75, -0.65], half: 62, cap: 1.3, grip: 'jug' },
+  crimp:    { name: 'Crimp',    axis: [0, 0.90, -0.42], half: 40, cap: 0.65, grip: 'crimp' },
+  sideR:    { name: 'Sidepull', axis: [0.80, 0.38, -0.46], half: 42, cap: 0.80, grip: 'crimp' },  // good edge faces right: pull it left
+  sideL:    { name: 'Sidepull', axis: [-0.80, 0.38, -0.46], half: 42, cap: 0.80, grip: 'crimp' },
+  sloper:   { name: 'Sloper',   axis: [0, 0.72, 0.30], half: 36, cap: 0.7, grip: 'sloper' },
+  foot:     { name: 'Foothold', axis: [0, 0.92, 0.25], half: 50, cap: 1.6, grip: 'crimp' },
+};
+const FOOT = { axis: [0, 0.92, 0.22], half: 50, cap: 1.6 }, SMEAR = { axis: [0, 0, 1], half: 34, cap: 0.35 };
+const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2]));
+
+export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
+  const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge };
+  for (const L of LIMBS) {
+    const hand = L[1] === 'H', moving = phase === 'reach' && mv.limb === L, h = H(moving ? mv.to : state.on[L]), drag = state.drag?.limb === L ? state.drag : null;
+    if (drag || (hand && !h)) { // in the air: it has somewhere to be, but nothing to hold
+      const [u, v] = drag ? drag.at : state.free?.[L] ?? [L === 'LH' ? -0.3 : 0.3, Math.max(1.5, (H(state.on[L === 'LH' ? 'RH' : 'LH'])?.v ?? 1.7) - 0.2)]; set[L] = hand ? { p: onWall(w, u, v, 0.05), f: w.V, grip: 'rest' } : { p: onWall(w, u, v, 0.03), free: 1, crossed: 0 };
+    } else if (hand) {
+      const T = HOLDS[h.type], ax = T.axis, p = onWall(w, h.u, h.v, h.type === 'jug' ? 0.045 : 0.03), f = dir(w, [ax[0] * 0.85, Math.max(ax[1], 0.35), 0.0]);
+      set[L] = { p, f, grip: T.grip, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1), cost: 1 });
+    } else if (h) {
+      const p = onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : 0.045), 0.035); set[L] = { p, hold: h.id };
+      set.contacts.push({ id: L, p, edges: edges(dir(w, FOOT.axis), FOOT.half * deg), axis: dir(w, FOOT.axis), half: FOOT.half * deg, cap: FOOT.cap, cost: 0.12 });
+    } else { if (set.flag) set[L] = { p: onWall(w, 0.2, 0.3, 0.2), free: 1, crossed: 0 }; else { set[L] = { flag: state.flag }; set.flag = L; } }
+  }
+  if (set.flag) { const c = { id: set.flag, smear: true, edges: edges(w.N, SMEAR.half * deg), axis: w.N, half: SMEAR.half * deg, cap: SMEAR.cap, cost: 0.5 }; set.contacts.push(c); set.smear = c; }
+  const t = H(mv.to), d = state.drag; set.look = d && d.limb[1] === 'H' ? onWall(w, ...d.at, 0.02) : onWall(w, t.u, t.v, 0.02);
+  return set;
+}
+
+const hinge = (x, a) => { const d = a - x; return d > 0 ? d * d : 0; }; // cost for x falling below a
+function segDist(a, b, c, d) { let best = Infinity; for (let i = 0; i <= 5; i++) { const p = lerp(a, b, i / 5), e = sub(d, c), t = clamp(dot(sub(p, c), e) / dot(e, e), 0, 1); best = Math.min(best, len(sub(p, mad(c, e, t)))); } return best; }
+
+export function assess(x, set, m) {
+  const o = poseBody(x, set, m); if (set.smear) set.smear.p = o['toe' + set.flag[0]];
+  const b = o.bal = balance(set.contacts, o.com, set.warm ??= new Uint8Array(set.contacts.length * 7)); o.force = {}; set.contacts.forEach((c, i) => o.force[c.id] = b.F[i]);
+  // joint loads in body weights times metres, from the hold's force acting at its lever arm
+  o.torque = {}; for (const s of ['L', 'R']) { const F = o.force[s + 'H'] ?? [0, 0, 0], K = o.force[s + 'F'] ?? [0, 0, 0], hp = set[s + 'H'].p, fp = o['toe' + s]; o.torque['el' + s] = cross(sub(hp, o['el' + s]), F); o.torque['sh' + s] = cross(sub(hp, o['sh' + s]), F); o.torque['kn' + s] = cross(sub(fp, o['kn' + s]), K); o.torque['hip' + s] = cross(sub(fp, o['hip' + s]), K); o.torque['ank' + s] = cross(sub(fp, o['ank' + s]), K); }
+  o.legs = legAngles(o, m); return o;
+}
+
+const TOE = { out: 1.05, wall: 0, in: -0.8 }; // which way a foot points when the player chooses, away from straight at the wall
+const TURN = { square: 0, right: 68 * deg, left: -68 * deg };
+export function cost(x, set, m, out) {
+  const o = assess(x, set, m), w = set.wall, N = p => dot(p, w.N), U = p => dot(p, w.U), V = p => dot(p, w.V); let c = 0;
+  const sq0 = (i, a, k) => { const d = x[i] / a; c += k * d * d; };
+  for (const L of LIMBS) c += 9000 * o.gap[L] ** 2 + 30 * o.gap[L];
+  c += 14 * Math.min(o.bal.miss, 1.5) + 4 * o.bal.effort;
+  for (const s of ['L', 'R']) { c += 60 * dot(o.torque['el' + s], o.torque['el' + s]) + 14 * dot(o.torque['sh' + s], o.torque['sh' + s]) + 6 * dot(o.torque['kn' + s], o.torque['kn' + s]); }
+  // stay out of the wall and out of yourself
+  const face = Math.abs(dot(rot(o.q.hips, [0, 0, 1]), w.N)), thick = 0.07 + 0.05 * face; // side-on, a hip fits closer to the wall than a belly does
+  c += 900 * (hinge(N(o.hipL), thick) + hinge(N(o.hipR), thick) + hinge(N(o.spine.at(-1)), 0.17) + hinge(N(o.crown), 0.17) + hinge(N(o.shL), 0.09) + hinge(N(o.shR), 0.09) + hinge(N(o.knL), 0.075) + hinge(N(o.knR), 0.075) + hinge(N(o.elL), 0.06) + hinge(N(o.elR), 0.06) + hinge(N(o.ankL), 0.05) + hinge(N(o.ankR), 0.05));
+  c += 500 * (hinge(segDist(o.hipL, o.knL, o.knR, o.ankR), 0.12) + hinge(segDist(o.hipR, o.knR, o.knL, o.ankL), 0.12) + hinge(segDist(o.knL, o.ankL, o.knR, o.ankR), 0.10) + hinge(len(sub(o.knL, o.knR)), 0.13));
+  c += 300 * (hinge(len(sub(o.crown, o.elL)), 0.17) + hinge(len(sub(o.crown, o.elR)), 0.17));
+  { const ft = ['LF', 'RF'].filter(L => set[L].hold).map(L => V(set[L].p)); if (ft.length) c += 7 * hinge(V(o.pelvis) - Math.max(...ft), 0.30); } // nobody rests with their hips below their feet
+  // wrists: free in the middle of their range, then rapidly impossible
+  { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
+  // ankles, knees and hip sockets: the same
+  for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
+  // comfort: hips and back within normal range
+  const Q = qinv(o.q.hips); for (const [s, g] of [['L', 1], ['R', -1]]) { const t = rot(Q, norm(sub(o['kn' + s], o['hip' + s]))), ab = Math.atan2(t[0] * g, Math.hypot(t[1], t[2])), cross_ = set.flag === s + 'F' && set[s + 'F'].flag !== 'side'; c += 6 * hinge(t[2], -0.30) * 4 + 16 * hinge(-ab, -0.85) + 8 * hinge(ab, cross_ ? -0.75 : -0.25) + 8 * hinge(-t[1], -0.55); }
+  const sq = (i, a, k, z = 0) => { const d = (x[i] - z) / a; c += k * d * d; };
+  const yaw = TURN[set.turn] ?? 0; sq(P.yaw, 0.17, 0.55, yaw); sq(P.pitch, 0.4, 0.5, set.wall.V[2] * 0.6); sq(P.roll, 0.22, 0.5); sq(P.twist, 0.38, 0.45, -yaw * 0.32); sq(P.side, 0.28, 0.5); sq(P.flex, 0.30, 0.5, 0.06);
+  sq(P.elL, 0.6, 0.3); sq(P.elR, 0.6, 0.3); sq(P.knL, 0.7, 0.3); sq(P.knR, 0.7, 0.3);
+  for (const [s, g] of [['L', 1], ['R', -1]]) { const t = TOE[set.toes[s + 'F']]; if (t === undefined) sq(P['ft' + s], 0.38, 0.35, clamp(yaw * 0.85 + g * 0.42, -1.25, 1.25)); else sq(P['ft' + s], 0.14, 1.2, g * t); }
+  for (const s of ['L', 'R']) c += 1.2 * hinge(o.bend[s + 'F'], 0.25) + 3 * hinge(-o.bend[s + 'F'], -2.35) + 4 * hinge(-o.bend[s + 'H'], -2.3) + (set.phase === 'start' ? 1.1 : 0.5) * hinge(-o.bend[s + 'H'], -0.7); // rest on long arms
+  if (set.flag) { // where a flagging leg goes
+    const s = set.flag[0], g = s === 'L' ? -1 : 1, k = s === 'L' ? 'R' : 'L', kind = set[set.flag].flag, st = set[k + 'F'], su = U(st.p);
+    if (set.flagAt) c += 90 * ((U(o['toe' + s]) - set.flagAt[0]) ** 2 + (V(o['toe' + s]) - set.flagAt[1]) ** 2);
+    else if (kind === 'side') { sq(P.flU, 0.16, 0.8, g * 0.52); sq(P.flV, 0.16, 0.8, -0.62); }
+    else {
+      const past = -g * (U(o['toe' + s]) - su); c += 60 * hinge(past, 0.22) + 14 * hinge(-past, -0.60); sq(P.flV, 0.16, 0.6, kind === 'back' ? -0.72 : -0.62); }
+    if (kind !== 'side') {
+      // which side of the standing leg it passes
+      const sgn = kind === 'back' ? 1 : -1; for (const t of [0.35, 0.7, 1]) { const a = lerp(o['kn' + s], o['ank' + s], t), h = V(a), sh = clamp((h - V(o['ank' + k])) / (V(o['kn' + k]) - V(o['ank' + k]) || 1), 0, 1), q = lerp(o['ank' + k], o['kn' + k], sh); if (Math.abs(U(a) - U(q)) < 0.16) c += 350 * hinge(sgn * (N(a) - N(q)), 0.10); }
+      c += 120 * hinge(sgn * (N(o['kn' + s]) - N(o['kn' + k])), 0.10);
+    }
+  }
+  if (set.nudge) { const [a, b, d] = set.nudge; if (a || b || d) { const z = set.home; c += 1500 * ((x[0] - z[0] - a) ** 2 + (x[1] - z[1] - b) ** 2 + (x[2] - z[2] - d) ** 2); } }
+  if (out) out.o = o; return c;
+}
+
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SCALE = [0.12, 0.12, 0.08, 0.15, 0.15, 0.12, 0.15, 0.12, 0.12, 0.4, 0.4, 0.4, 0.4, 0.25, 0.25, 0.12, 0.12, 0.2, 0.2, 0.2, 0.2];
+// (1+1) evolution strategy with a learned covariance (Igel et al. 2006): no gradients, and it copes with the corners in the cost
+function minimise(f, x0, evals, seed, s0 = 1) {
+  const r = rng(seed), n = NP, gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  const A = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (_, j) => i === j ? SCALE[i] : 0)), Ai = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (_, j) => i === j ? 1 / SCALE[i] : 0)), pc = new Float64Array(n);
+  let x = [...x0], fx = f(x), s = s0, ps = 2 / 11; const cp = 1 / 12, cc = 2 / (n + 2), cv = 2 / (n * n + 6), d = 1 + n / 2, pt = 2 / 11;
+  for (let e = 0; e < evals && s > 1e-4; e++) {
+    const z = Array.from({ length: n }, gauss), y = A.map(row => { let t = 0; for (let j = 0; j < n; j++) t += row[j] * z[j]; return t; }), q = x.map((v, i) => v + s * y[i]), fq = f(q), ok = fq <= fx;
+    ps = (1 - cp) * ps + cp * (ok ? 1 : 0); s *= Math.exp((ps - pt / (1 - pt) * (1 - ps)) / d);
+    if (ok) {
+      x = q; fx = fq; let al = 1 - cv; if (ps < 0.44) for (let i = 0; i < n; i++) pc[i] = (1 - cc) * pc[i] + Math.sqrt(cc * (2 - cc)) * y[i]; else { for (let i = 0; i < n; i++) pc[i] *= 1 - cc; al += cv * cc * (2 - cc); }
+      const u = Ai.map(row => { let t = 0; for (let j = 0; j < n; j++) t += row[j] * pc[j]; return t; }), uu = u.reduce((t, v) => t + v * v, 0) || 1e-12, sa = Math.sqrt(al), k = sa / uu * (Math.sqrt(1 + cv / al * uu) - 1), ki = 1 / (sa * uu) * (1 - 1 / Math.sqrt(1 + cv / al * uu)), uA = Array.from({ length: n }, (_, j) => { let t = 0; for (let i = 0; i < n; i++) t += u[i] * Ai[i][j]; return t; });
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { A[i][j] = sa * A[i][j] + k * pc[i] * u[j]; Ai[i][j] = Ai[i][j] / sa - ki * u[i] * uA[j]; }
+    }
+  }
+  return [x, fx];
+}
+
+export function firstGuess(set) {
+  const w = set.wall, U = p => dot(p, w.U), V = p => dot(p, w.V), hu = (U(set.LH.p) + U(set.RH.p)) / 2, hv = Math.min(V(set.LH.p), V(set.RH.p)), f = ['LF', 'RF'].map(L => set[L].p).filter(Boolean), fu = f.length ? f.reduce((t, p) => t + U(p), 0) / f.length : hu, fv = f.length ? Math.max(...f.map(V)) : hv - 1.3;
+  const x = new Array(NP).fill(0), yaw = TURN[set.turn] ?? 0; x[P.u] = (hu + fu) / 2; x[P.v] = clamp(hv - 0.75, fv + 0.35, fv + 0.85); x[P.n] = 0.34; x[P.yaw] = yaw; x[P.twist] = -yaw * 0.32; x[P.pitch] = w.V[2] * 0.6; x[P.ftL] = yaw * 0.85 + 0.42; x[P.ftR] = yaw * 0.85 - 0.42;
+  if (set.flag) { const g = set.flag === 'LF' ? -1 : 1, side = set[set.flag].flag === 'side'; x[P.flU] = side ? g * 0.5 : -g * 0.45; x[P.flV] = -0.65; if (set.flagAt) { x[P.flU] = set.flagAt[0] - x[P.u]; x[P.flV] = set.flagAt[1] - x[P.v]; } }
+  return x;
+}
+export function solve(set, m, { from, evals = 1400, starts = 3, live } = {}) {
+  if (live) { const r = minimise(x => cost(x, set, m), from, evals, 5 + (live % 97), 0.22), out = {}; cost(r[0], set, m, out); return { x: r[0], cost: r[1], o: out.o, set }; }
+  const f = x => cost(x, set, m); let best = null;
+  const seeds = from ? [from] : []; if (!from || starts > 1) { const g = firstGuess(set); seeds.push(g); const s = [...g]; s[0] += 0.18; s[2] += 0.08; seeds.push(s); const t = [...g]; t[0] -= 0.18; t[1] += 0.12; seeds.push(t); }
+  seeds.slice(0, starts).forEach((s, i) => { const r = minimise(f, s, evals, 11 + i * 7, from && !i ? 0.35 : 1); if (!best || r[1] < best[1]) best = r; });
+  const last = minimise(f, best[0], Math.round(evals / 2), 97, 0.25), out = {}; out.cost = cost(last[0], set, m, out); return { x: last[0], cost: out.cost, o: out.o, set };
+}
+
+// How hard each hold is being used: 1 is the point where it is expected to fail.
+export function usage(sol) {
+  const r = {}; sol.set.contacts.forEach((c, i) => { const F = sol.o.bal.F[i], l = len(F), a = l > 0.02 ? Math.acos(clamp(dot(F, c.axis) / l, -1, 1)) / c.half : 0; r[c.id] = { force: l, load: l / c.cap, angle: a, use: Math.max(l / c.cap, l > 0.05 ? 0.95 * a ** 3 : 0), smear: !!c.smear }; }); return r;
+}

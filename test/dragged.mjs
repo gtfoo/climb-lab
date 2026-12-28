@@ -1,0 +1,8 @@
+// Dragging can ask for places no button offers. Follow each drag the way the page does and check the joints at every step.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { PROBLEMS } from '../src/problems.js'; import { WRIST, wristAngles } from '../src/body.js'; import { makeSetup, solve } from '../src/solve.js'; import { body } from './helpers.mjs';
+export const dragTest = (id, limbs) => { for (const limb of limbs) test(`${id}: dragging ${limb} never bends a wrist past human range`, () => {
+  const p = PROBLEMS.find(q => q.id === id), base = { on: { ...p.start.on }, turn: 'square', flag: 'side' }, s0 = solve(makeSetup(p, { ...base, nudge: [0, 0, 0] }, 'start'), body), h = p.holds.find(q => q.id === base.on[limb]); let n = 0, ms = 0, solves = 0;
+  for (let a = 0; a < 6; a++) { let x = s0.x; for (let i = 1; i <= 6; i++) { const r = i / 6 * (limb === 'hips' ? 0.4 : 0.7), d = [Math.cos(a * Math.PI / 3) * r, Math.sin(a * Math.PI / 3) * r], st = structuredClone({ ...base, nudge: limb === 'hips' ? [...d, 0] : [0, 0, 0] }); if (limb !== 'hips') st.drag = { limb, at: [h.u + d[0], Math.max(0.05, h.v + d[1])] };
+    const set = makeSetup(p, st, 'start'); set.home = s0.x.slice(0, 3); let s; for (let k = 1; k <= 3; k++) { const t = performance.now(); s = solve(set, body, { from: x, evals: 260, live: i * 3 + k }); ms += performance.now() - t; solves++; x = s.x; }
+    const w = wristAngles(s.o, body); for (const q of ['L', 'R']) for (const k in WRIST) { n++; assert.ok(Math.abs(w[q][k]) <= WRIST[k] * 1.1, `${q} hand ${k} ${w[q][k].toFixed(0)} deg, direction ${a}, step ${i}`); } } }
+  assert.equal(n, 216); console.log(`# ${id} ${limb}: ${(ms / solves).toFixed(0)} ms a solve`); }); };

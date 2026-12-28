@@ -1,0 +1,3 @@
+// Which selections cannot be held before the move? node tools/starts.mjs problem
+import { PROBLEMS } from '../src/problems.js'; import { positions, check } from './audit.mjs';
+const p = PROBLEMS.find(q => q.id === process.argv[2]); let n = 0; for (const q of positions(p)) if (q.phase === 'start') { n++; const { j, s } = check(p, q); if (!j.ok || s.cost > 7) console.log(p.id, `${q.LF ?? '--'}/${q.RF ?? '--'} ${q.turn} ${q.flag}`, j.why, `arm ${j.arm.toFixed(3)} short ${(j.short * 100).toFixed(1)} swing ${j.swing.toFixed(3)} hands ${j.hands.toFixed(2)} cost ${s.cost.toFixed(1)}`); } console.log(p.id, n, 'starts');

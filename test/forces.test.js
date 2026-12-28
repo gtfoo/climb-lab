@@ -1,0 +1,13 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { balance, edges } from '../src/forces.js'; import { len, norm, sub, dot, cross } from '../src/vec.js';
+const c = (id, p, axis, half = 0.9, cap = 1, cost = 1) => ({ id, p, axis, half, cap, cost, edges: edges(axis, half) }), near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} should be ${b}`);
+test('hanging straight below one hold loads it with exactly body weight', () => { const r = balance([c('LH', [0, 2, 0], [0, 1, 0])], [0, 1, 0]); near(r.miss, 0); near(r.F[0][1], 1); near(len(r.F[0]), 1); });
+test('two level holds share the load by distance, like a plank on two posts', () => { const r = balance([c('LH', [-1, 2, 0], [0, 1, 0]), c('RH', [3, 2, 0], [0, 1, 0])], [0, 1, 0]); near(r.miss, 0); near(r.F[0][1], 0.75); near(r.F[1][1], 0.25); });
+test('leaning back off a ladder: hand pull matches the lever-arm answer', () => { // weight 0.3 out from the wall, hand 1.5 above the feet: horizontal pull = 0.3 / 1.5
+  const s = Math.SQRT1_2, r = balance([c('LH', [0, 2, 0], [0, s, -s], 1.2), c('LF', [0, 0.5, 0], [0, s, s], 1.2)], [0, 1.2, 0.3]); near(r.miss, 0); near(r.F[0][2], -0.2); near(r.F[1][2], 0.2); });
+test('a tilted hand-foot hinge swings by exactly the turn gravity puts on it', () => {
+  const H = [0.35, 1.9, 0], F = [0.1, 0.6, 0], h = [c('RH', H, [0, 0.7, -0.7], 1.3), c('RF', F, [0, 0.9, 0.3], 1.3)], a = norm(sub(H, F)), com = [-0.1, 1.2, 0.3], by = dot(a, cross(sub(com, F), [0, -1, 0])); // by: worked out on its own, from lever arm and weight
+  const r = balance(h, com); assert.ok(Math.abs(by) > 0.04); assert.ok(r.miss > 0.05); near(dot(a, r.turn) + dot(a, cross(sub(com, F), r.net)), by, 1e-9); // forces at the hinge cannot turn you about it, so what is left over is gravity's turn, exactly
+  near(balance(h, [0.2, 1.2, 0]).miss, 0); // weight in the plane of the hinge: no swing
+});
+test('a hold never pulls the wrong way', () => { const r = balance([c('LH', [0, 1, 0], [0, -1, 0], 0.5)], [0, 1, 0]); near(len(r.F[0]), 0); near(r.miss, 1); });
+test('a warm start gives the same answer as a cold one', () => { const h = [c('LH', [-0.1, 1.7, 0], [0, 0.9, -0.4], 0.7, 0.6), c('RH', [0.25, 1.9, 0], [0.8, 0.4, -0.45], 0.7, 0.8), c('RF', [0.15, 0.6, 0], [0, 0.95, 0.2], 0.87, 1.6, 0.12)], w = new Uint8Array(21); let worst = 0; for (let i = 0; i < 200; i++) { const q = [Math.sin(i) * 0.3, 1.1, 0.25 + 0.1 * Math.cos(i * 1.7)], a = balance(h, q, w).F.flat(), b = balance(h, q).F.flat(); a.forEach((v, k) => worst = Math.max(worst, Math.abs(v - b[k]))); } assert.ok(worst < 1e-6, String(worst)); });
