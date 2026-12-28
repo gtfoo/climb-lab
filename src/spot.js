@@ -34,6 +34,13 @@ export function lab(img) { // lightness and two colour axes, where equal steps l
 export function colourAt(L, w, h, x, y, r) { // the middle colour of a small patch, so one speck of chalk doesn't decide
   const c = [[], [], []]; for (let j = Math.max(0, y - r | 0); j <= Math.min(h - 1, y + r); j++) for (let i = Math.max(0, x - r | 0); i <= Math.min(w - 1, x + r); i++) for (let k = 0; k < 3; k++) c[k].push(L[(j * w + i) * 3 + k]); return c.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
 }
+// Where a tap really meant. A finger often lands just beside a small hold, or on its chalk, where the colour is close to the wall's. Then this moves to the nearest place that clearly isn't wall; null if there is none within reach.
+export function snap(L, w, h, x, y, r, reach) {
+  const all = [[], [], []]; for (let i = 0, step = Math.max(1, w * h / 4000 | 0); i < w * h; i += step) for (let k = 0; k < 3; k++) all[k].push(L[i * 3 + k]); const wall = all.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+  const stands = (a, b) => { const c = colourAt(L, w, h, a, b, r); return Math.hypot((c[0] - wall[0]) * 0.8, c[1] - wall[1], c[2] - wall[2]); }, clear = 27; let best = [stands(x, y), x, y]; if (best[0] >= clear) return [x, y];
+  for (let d = 2; d <= reach; d += 2) { const n = Math.max(8, Math.ceil(d * 2)); for (let i = 0; i < n; i++) { const X = x + Math.cos(i / n * 2 * Math.PI) * d, Y = y + Math.sin(i / n * 2 * Math.PI) * d; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const s = stands(X, Y); if (s > best[0]) best = [s, X, Y]; } if (best[0] >= clear) break; }
+  return best[0] > 14 ? best.slice(1) : null;
+}
 function spread(mask, w, h, r, on) { // grows (on = 1) or shrinks (on = 0) the marked area by r pixels, across then down
   for (const [n, m, step, line] of [[w, h, 1, w], [h, w, w, 1]]) { const last = new Int32Array(n); for (let q = 0; q < m; q++) { let s = -1e9; for (let i = 0; i < n; i++) { if (mask[q * line + i * step] === on) s = i; last[i] = s; } s = 1e9; for (let i = n - 1; i >= 0; i--) { const at = q * line + i * step; if (mask[at] === on) s = i; if (i - last[i] <= r || s - i <= r) mask[at] = on; } } }
 }
@@ -45,17 +52,17 @@ export function patches(L, w, h, ppm, colours, match = 0.5) {
   const list = [], stack = new Int32Array(n), least = (0.022 * ppm) ** 2; // smaller than about 2 cm across is dirt, a bolt or tape
   for (let i = 0; i < n; i++) { if (mask[i] !== 1) continue; let top = 0, area = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, sx = 0, sy = 0; stack[top++] = i; mask[i] = 2;
     while (top) { const at = stack[--top], x = at % w, y = (at - x) / w; area++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x && mask[at - 1] === 1) { mask[at - 1] = 2; stack[top++] = at - 1; } if (x < w - 1 && mask[at + 1] === 1) { mask[at + 1] = 2; stack[top++] = at + 1; } if (y && mask[at - w] === 1) { mask[at - w] = 2; stack[top++] = at - w; } if (y < h - 1 && mask[at + w] === 1) { mask[at + w] = 2; stack[top++] = at + w; } }
-    if (area >= least && Math.max(x1 - x0, y1 - y0) < 0.9 * ppm) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1 }); }
+    if (area >= least && Math.max(x1 - x0, y1 - y0) < 0.9 * ppm && !((!x0 || !y0 || x1 === w - 1 || y1 === h - 1) && Math.min(x1 - x0, y1 - y0) < 0.07 * ppm) /* a sliver at the edge belongs to something outside the section */) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1 }); }
   return { list: list.sort((a, b) => b.area - a.area), wall: false };
 }
 // A first guess at what each patch is. From the front only its outline shows, so this is a starting point to correct by hand.
-export function guess(wide, tall, up) {
-  const big = Math.max(wide, tall); if (up < 1.05 || big < 0.085) return { type: 'foot', size: SIZES.normal }; const r = wide / tall, size = s => big < s * 0.8 ? SIZES.small : big > s * 1.35 ? SIZES.big : SIZES.normal;
+export function guess(wide, tall, up) { // up: metres above the lowest hold of the section
+  const big = Math.max(wide, tall); if ((up < 0.85 && big < 0.3) || big < 0.085) return { type: 'foot', size: SIZES.normal }; const r = wide / tall, size = s => big < s * 0.8 ? SIZES.small : big > s * 1.35 ? SIZES.big : SIZES.normal;
   if (r < 0.65) return { type: 'pinch', size: size(0.18) }; if (tall < 0.06 && r > 1.4) return { type: 'crimp', size: size(0.12) }; if (big > 0.27 && r < 1.8) return { type: 'sloper', size: size(0.24) }; return { type: 'jug', size: size(0.17) };
 }
 export function toHolds(list, w, h, ppm) { // patches -> the builder's holds, with u from the middle of the picture and v from its bottom edge
-  const holds = [], n = { hand: 0, foot: 0 }; let left = 0;
-  for (const p of list) { const u = (p.x - w / 2) / ppm, v = (h - p.y) / ppm, g = guess((p.x1 - p.x0) / ppm, (p.y1 - p.y0) / ppm, v), foot = g.type === 'foot'; if (Math.abs(u) > MAX.side || v < MAX.low || v > MAX.high || holds.some(q => Math.hypot(q.u - u, q.v - v) < 0.12) || (foot ? n.foot >= MAX.feet : n.hand >= MAX.hands)) { left++; continue; } n[foot ? 'foot' : 'hand']++; holds.push({ ...g, u, v }); }
+  const holds = [], n = { hand: 0, foot: 0 }, floor = list.length ? (h - Math.max(...list.map(p => p.y))) / ppm : 0; let left = 0; // whatever is within a leg's length of the lowest hold is for feet
+  for (const p of list) { const u = (p.x - w / 2) / ppm, v = (h - p.y) / ppm, g = guess((p.x1 - p.x0) / ppm, (p.y1 - p.y0) / ppm, v - floor), foot = g.type === 'foot'; if (Math.abs(u) > MAX.side || v > MAX.high || holds.some(q => Math.hypot(q.u - u, q.v - v) < 0.12) || (foot ? n.foot >= MAX.feet : n.hand >= MAX.hands)) { left++; continue; } n[foot ? 'foot' : 'hand']++; holds.push({ ...g, u, v }); }
   return { holds, left };
 }
 export const hex = c => { const y = (c[0] + 16) / 116, inv = t => t > 0.2069 ? t ** 3 : (t - 16 / 116) / 7.787, X = inv(y + c[1] / 500) * 0.9505, Y = inv(y), Z = inv(y - c[2] / 200) * 1.089; return '#' + [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z].map(v => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).toString(16).padStart(2, '0')).join(''); };
