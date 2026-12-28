@@ -10,6 +10,7 @@ import { findBeta } from './beta.js';
 import { LIMBS, P, poseBody, onWall, wallFrame, bodyAngles, over as pastLimit } from './body.js';
 import { makeSetup, assess, usage, sit, fitsTwo, clashes } from './solve.js';
 import { judge, NAME, LIMIT } from './judge.js';
+import { feedback } from './feedback.js';
 import { effort, LABEL } from './effort.js';
 import { add, sub, mul, lerp, dot, norm, rot } from './vec.js';
 
@@ -160,7 +161,11 @@ function toe(L, v) { change(() => { state.toes = { ...state.toes, [L]: v === 'au
 $('#toe').onclick = e => e.target.dataset.v && toe(sel, e.target.dataset.v);
 function aim(m) { if (busy || off) return; state.move = { ...state.move, ...m }; $('#result').hidden = true; sync(); if (cur.set.phase === 'reach') settle(500); }
 $('#hand').onclick = e => e.target.dataset.v && aim({ limb: e.target.dataset.v }); $('#to').onchange = e => aim({ to: e.target.value });
-function place(L, id) { change(() => attach(L, id)); }
+// Putting a foot where the other one stands: the other foot hangs free, or the two trade places, or the free leg crosses. swaps lists them in that order.
+const SWAPS = ['free', 'trade', 'back', 'inside'], taken = (L, id, st = state) => L[1] === 'F' && st.on[L === 'LF' ? 'RF' : 'LF'] === id;
+function swap(L, id, how, st) { const old = st.on[L], other = L === 'LF' ? 'RF' : 'LF'; attach(L, id, st); if (how === 'trade' && old) st.on[other] = old; else if (how === 'back' || how === 'inside') st.flag = how; return st; }
+async function bestSwap(L, id, base, from, first = 0) { for (const how of SWAPS.slice(first)) { if (how === 'trade' && !base.on[L]) continue; const st = swap(L, id, how, structuredClone(base)), r = await ask(st, 'start', from ? { from, starts: 2 } : {}); if (judge(solved(r.x, makeSetup(problem, st, 'start'))).ok) return how; } return 'free'; }
+async function place(L, id) { if (busy || !taken(L, id)) return change(() => attach(L, id)); const how = await bestSwap(L, id, state, cur.x); if (!busy) change(() => swap(L, id, how, state)); }
 $('#feet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'off') change(() => { state.on[sel] = null; state.flagAt = null; }); else { sel = b.dataset.f; sync(); } };
 $('#turn').onclick = e => e.target.dataset.v && change(() => state.turn = e.target.dataset.v); $('#flag').onclick = e => e.target.dataset.v && change(() => { state.flag = e.target.dataset.v; state.flagAt = null; });
 let nudging = false, again = false; async function nudge() { if (busy) return; if (nudging) { again = true; return; } nudging = true; do { again = false; state.nudge = [+$('#nu').value / 100, +$('#nv').value / 100, +$('#nn').value / 100]; await settle(110, true); } while (again); nudging = false; } for (const i of ['nu', 'nv', 'nn']) $('#' + i).oninput = nudge;
@@ -176,7 +181,8 @@ async function beta() { // tries nearby changes on the model climber until one w
 $('#hint').onclick = () => { if (problem.climb) return beta(); const h = problem.hints[Math.min(problem.hint ?? 0, problem.hints.length - 1)]; problem.hint = (problem.hint ?? 0) + 1; $('#result p').textContent = h; $('#hint').hidden = problem.hint >= problem.hints.length; };
 $('#keep').onclick = () => { kept = kept ? null : { o: structuredClone(cur.o), use: cur.use }; overlay.keep(kept?.o); $('#keep').textContent = kept ? 'Clear comparison' : 'Keep to compare'; panel(cur.o, cur.use); dirty = true; };
 $('#tf').onchange = e => { show.forces = e.target.checked; draw(cur.x, cur.set); }; $('#tc').onchange = e => { show.cog = e.target.checked; draw(cur.x, cur.set); };
-$('#skinseg').onclick = async e => { const v = e.target.dataset.fig; if (!v || v === showing) return; if (v === 'muscle' && !muscles) { e.target.textContent = 'Loading'; try { muscles = await loadMuscles(climber.m); scene.add(muscles.object); } catch (err) { console.error(err); e.target.textContent = 'Muscles failed to load'; return; } e.target.textContent = 'Muscles'; } showing = v; document.querySelectorAll('#skinseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.fig === v)); climber.object.visible = v === 'skin'; if (muscles) muscles.object.visible = v === 'muscle'; $('#muscles').hidden = v === 'skin'; draw(cur.x, cur.set); };
+let wanted = showing, muscleJob = null; // one load, however often the button is pressed; the last button pressed wins
+$('#skinseg').onclick = async e => { const v = e.target.dataset.fig; if (!v) return; wanted = v; if (v === 'muscle' && !muscles) { e.target.textContent = 'Loading'; try { await (muscleJob ??= loadMuscles(climber.m).then(m => { m.object.visible = false; scene.add(m.object); muscles = m; })); } catch (err) { muscleJob = null; console.error(err); e.target.textContent = 'Muscles failed to load'; return; } e.target.textContent = 'Muscles'; } if (wanted !== v || showing === v) return; showing = v; document.querySelectorAll('#skinseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.fig === v)); climber.object.visible = v === 'skin'; if (muscles) muscles.object.visible = v === 'muscle'; $('#muscles').hidden = v === 'skin'; draw(cur.x, cur.set); };
 const ray = new THREE.Raycaster(), down = {}; renderer.domElement.addEventListener('pointerdown', e => Object.assign(down, { x: e.clientX, y: e.clientY })); renderer.domElement.addEventListener('pointerup', e => { if (busy || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; const r = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera); if (mode === 'drag') return; const hit = ray.intersectObjects(holdsG.children.filter(o => o.userData.pick))[0]; if (!hit) return; const id = hit.object.userData.pick; if (holdOf(id).type === 'foot') place(sel, id); else if (id !== state.on[state.move.limb]) { const no = refuse(state.move.limb, holdOf(id)); if (no) toast(no); else aim({ to: id }); } });
 // ---------- dragging a hand, a foot or the hips ----------
 // The grabbed part follows the pointer at once; the rest of the body is re-solved in the background and eased in.
@@ -200,12 +206,13 @@ el.addEventListener('pointermove', e => {
   drag.want = 1; drag.rest = 0; pump();
 }, { capture: true });
 const refuse = (k, h) => k[1] === 'F' ? (h.id === state.on.LH || h.id === state.on.RH) && 'Your hand is on that hold' : h.id === state.on.LF || h.id === state.on.RF ? 'Your foot is on that hold' : h.id === state.on[k === 'LH' ? 'RH' : 'LH'] && !fitsTwo(h) && 'Too small for two hands';
-const liveState = () => { const s = structuredClone(state); if (drag.k[1] === 'F' && drag.hold) attach(drag.k, drag.hold, s); else if (drag.k !== 'hips') s.drag = { limb: drag.k, at: drag.uv }; return s; };
+const liveState = () => { const s = structuredClone(state); if (drag.k[1] === 'F' && drag.hold) { if (taken(drag.k, drag.hold)) swap(drag.k, drag.hold, SWAPS[drag.swap ?? 0], s); else { drag.swap = 0; attach(drag.k, drag.hold, s); } } else if (drag.k !== 'hips') s.drag = { limb: drag.k, at: drag.uv }; return s; };
 const strain = s => Math.max(...bodyAngles(s.o).filter(a => !a[1] || s.set.contacts.some(c => c.id === a[1]) || a[1] === s.set.drag?.limb).map(pastLimit)); // degrees past what a body does
 const SINK = 0.025, sunk = o => Math.max(...clashes(o).map(([, , d, need]) => need - d)); // metres one part may press into another before a drag stops
 async function pump() { // one solve at a time, always for the newest pointer position
   const d = drag; if (!d || d.solving) return; d.solving = true;
-  while (drag === d && d.want) { d.want = 0; const st = liveState(), r = await ask(st, 'start', { from: d.x, evals: 260, live: ++d.n }, d.home); if (drag !== d) return; const set = makeSetup(problem, st, 'start'); set.home = d.home; const s = solved(r.x, set); d.block = sunk(s.o) > Math.max(SINK, d.sunk0) ? 'Your body is in the way' : strain(s) > Math.max(LIMIT.body, d.strain0) ? 'Your body can\'t go that far' : ''; if (!d.block) { d.x = r.x; d.v = judge(s); if (d.k === 'hips') d.clean = st.nudge; } d.v ??= judge(s); d.settle = 5; status(d.v, d); d.rest = d.want ? 0 : (d.rest ?? 0) + 1; if (!d.want && d.rest < (d.v.ok && !d.block ? 3 : 14)) d.want = 1; }
+  while (drag === d && d.want) { d.want = 0; const st = liveState(), r = await ask(st, 'start', { from: d.x, evals: 260, live: ++d.n }, d.home); if (drag !== d) return; const set = makeSetup(problem, st, 'start'); set.home = d.home; const s = solved(r.x, set); d.block = sunk(s.o) > Math.max(SINK, d.sunk0) ? 'Your body is in the way' : strain(s) > Math.max(LIMIT.body, d.strain0) ? 'Your body can\'t go that far' : ''; if (!d.block) { d.x = r.x; d.v = judge(s); if (d.k === 'hips') d.clean = st.nudge; } d.v ??= judge(s); d.settle = 5; status(d.v, d); d.rest = d.want ? 0 : (d.rest ?? 0) + 1; if (!d.want && !d.v.ok && d.rest >= 2 && d.k[1] === 'F' && d.hold && taken(d.k, d.hold) && (d.swap ?? 0) < SWAPS.length - 1) { d.swap = (d.swap ?? 0) + 1; d.rest = 0; d.want = 1; } // that way can't be held: try the next
+    if (!d.want && d.rest < (d.v.ok && !d.block ? 3 : 14)) d.want = 1; }
   d.solving = false;
 }
 function follow() { // every frame while dragging
@@ -226,7 +233,8 @@ async function release(e, cancelled) {
   else if (k[1] === 'H' && d.hold) { state.nudge = [0, 0, 0]; zero(); state.move = { limb: k, to: d.hold }; sync(); return go(cur.x); } // the same move as the button, made by hand
   else {
     if (k[1] === 'F' && !d.hold && d.v) { const st = { ...structuredClone(d.from), drag: { limb: k, at: d.uv } }, set = makeSetup(problem, st, 'start'), r = await ask(st, 'start', { from: cur.x, starts: 1 }, d.home); if (my !== seq) return; const s = solved(r.x, set); s.v = judge(s); if (!s.v.ok) { state.on[k] = null; state.flagAt = d.uv; sync(); start = s; return comeOff(s, my, true); } }
-    if (d.hold) attach(k, d.hold);
+    if (d.hold && taken(k, d.hold)) { const how = await bestSwap(k, d.hold, state, cur.x, d.swap ?? 0); if (my !== seq) return; swap(k, d.hold, how, state); }
+    else if (d.hold) attach(k, d.hold);
     else if (k[1] === 'H') { state.on[k] = null; const w = cur.set.wall, short = cur.o.gap[k], to = short > 0.01 ? add(cur.o['hand' + k[0]], mul(w.V, 0.1)) : null; (state.free ??= {})[k] = to ? [dot(to, w.U), dot(to, w.V)] : d.uv; }
     else { const other = k === 'LF' ? 'RF' : 'LF', st = state.on[other] && problem.holds.find(h => h.id === state.on[other]); state.on[k] = null; const crossed = st && (k === 'LF' ? d.uv[0] > st.u : d.uv[0] < st.u); state.flag = crossed ? (state.flag === 'inside' ? 'inside' : 'back') : 'side'; state.flagAt = d.uv; }
     state.nudge = [0, 0, 0]; for (const i of ['nu', 'nv', 'nn']) $('#' + i).value = 0;
@@ -246,6 +254,8 @@ function menu() {
   $('#pick').innerHTML = problem.climb ? group('Boulders', CLIMBS.filter(p => !p.rope)) + group('On a rope', CLIMBS.filter(p => p.rope)) : LESSONS.map(opt).join(''); $('#pick').value = PROBLEMS.indexOf(problem);
   for (const b of $('#kind').children) b.setAttribute('aria-pressed', (b.dataset.kind === 'climb') === !!problem.climb);
 }
+// the button shows only where the server can receive it: set VITE_FEEDBACK=1 in the build once /api/feedback exists
+if (import.meta.env.DEV || import.meta.env.VITE_FEEDBACK) feedback(() => `${problem?.climb ? problem.grade + ' ' : ''}${problem?.name}, ${mode}, ${innerWidth}x${innerHeight}`);
 const lastOpen = {}; $('#kind').onclick = e => { const k = e.target.dataset.kind; if (!k || busy || (k === 'climb') === !!problem.climb) return; if (lesson) endLesson(); const d = doneList(), l = k === 'climb' ? CLIMBS : LESSONS; open(lastOpen[k] ?? PROBLEMS.indexOf(l.find(p => !d.includes(p.id)) ?? l[0])); };
 $('#onward').onclick = () => { if (busy) return; const n = LESSONS[LESSONS.indexOf(problem) + 1] ?? CLIMBS[0]; open(PROBLEMS.indexOf(n)); };
 $('#pick').onchange = e => { if (busy) e.target.value = PROBLEMS.indexOf(problem); else open(+e.target.value); };

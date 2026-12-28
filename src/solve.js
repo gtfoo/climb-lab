@@ -43,13 +43,19 @@ export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
 }
 
 const hinge = (x, a) => { const d = a - x; return d > 0 ? d * d : 0; }; // cost for x falling below a
-function segDist(a, b, c, d) { let best = Infinity; for (let i = 0; i <= 5; i++) { const p = lerp(a, b, i / 5), e = sub(d, c), t = clamp(dot(sub(p, c), e) / dot(e, e), 0, 1); best = Math.min(best, len(sub(p, mad(c, e, t)))); } return best; }
+function segDist(p, q, r, t) { // shortest distance between two line segments, worked out exactly (Ericson 2005, 5.1.9)
+  const ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2], bx = t[0] - r[0], by = t[1] - r[1], bz = t[2] - r[2], cx = p[0] - r[0], cy = p[1] - r[1], cz = p[2] - r[2];
+  const a = ax * ax + ay * ay + az * az || 1e-12, e = bx * bx + by * by + bz * bz || 1e-12, f = bx * cx + by * cy + bz * cz, c = ax * cx + ay * cy + az * cz, b = ax * bx + ay * by + az * bz, D = a * e - b * b;
+  let u = D > 1e-12 ? clamp((b * f - c * e) / D, 0, 1) : 0, v = (b * u + f) / e; if (v < 0) { v = 0; u = clamp(-c / a, 0, 1); } else if (v > 1) { v = 1; u = clamp((b - c) / a, 0, 1); }
+  return Math.hypot(cx + ax * u - bx * v, cy + ay * u - by * v, cz + az * u - bz * v);
+}
 
 // Parts that could pass through each other: [limb to blame, what it hits, metres apart, metres needed]. Each part is a line with the thickness of the flesh round it.
 export function clashes(o) {
   const chest = o.spine.at(-1), r = []; for (const s of ['L', 'R']) {
     const k = s === 'L' ? 'R' : 'L', el = o['el' + s], ha = o['hand' + s];
     r.push([s + 'H', 'body', segDist(lerp(el, ha, 0.15), ha, o.pelvis, chest), 0.165], [s + 'H', 'thigh', segDist(el, ha, o['hip' + s], o['kn' + s]), 0.11], [s + 'H', 'thigh', segDist(el, ha, o['hip' + k], o['kn' + k]), 0.11], [s + 'H', 'head', segDist(el, ha, o.head, o.crown), 0.135], [s + 'F', 'chest', segDist(lerp(o['hip' + s], o['kn' + s], 0.7), o['kn' + s], lerp(o.pelvis, chest, 0.5), chest), 0.19]);
+    for (const l of ['L', 'R']) { const hp = o['hip' + l], kn = o['kn' + l], an = o['ank' + l], up = lerp(o['sh' + s], el, 0.35); r.push([s + 'H', 'lower leg', segDist(el, ha, kn, an), 0.095], [s + 'H', 'thigh', segDist(up, el, hp, kn), 0.115], [s + 'H', 'lower leg', segDist(up, el, kn, an), 0.10]); }
   } r.push(['RH', 'other arm', segDist(o.elL, o.handL, o.elR, o.handR), 0.075]); return r;
 }
 
