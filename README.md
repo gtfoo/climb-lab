@@ -52,7 +52,7 @@ My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, t
 
 ### From a photo
 
-`src/photo.js` (the screen) and `src/spot.js` (the image maths). You mark four corners of a flat section (the crux, say; it can be anywhere up the wall) and its height; the picture is straightened, holds matching a tapped colour are found, and the builder opens with the photo behind them. It runs in the browser and the photo is never sent anywhere. Hold types are guesses from outlines. `node tools/drag.mjs photo` photographs one of the game's own walls from an angle and rebuilds it.
+`src/photo.js` (the screen) and `src/spot.js` (the image maths). You mark four corners of a flat section (the crux, say; it can be anywhere up the wall) and its height; the picture is straightened, holds matching a tapped colour are found, and the builder opens with the photo behind them. It runs in the browser and the photo is never sent anywhere. Hold types and tilt are guesses from outlines. `node tools/drag.mjs photo` photographs one of the game's own walls from an angle and rebuilds it.
 
 ### The physics text
 

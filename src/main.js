@@ -8,7 +8,7 @@ import { Overlay, useColour } from './overlay.js';
 import { PROBLEMS, LESSONS, CLIMBS, holdName, nextMove } from './problems.js';
 import { findBeta } from './beta.js';
 import { LIMBS, P, poseBody, onWall, wallFrame, bodyAngles, over as pastLimit } from './body.js';
-import { makeSetup, assess, usage, sit, bulk, HOLDS, fitsTwo, clashes } from './solve.js';
+import { makeSetup, assess, usage, sit, bulk, tiltOf, HOLDS, fitsTwo, clashes } from './solve.js';
 import { judge, NAME, LIMIT } from './judge.js';
 import { feedback } from './feedback.js';
 import { builder } from './build.js';
@@ -153,7 +153,7 @@ function sync() {
   $('#toeset legend').textContent = sel === 'LF' ? 'Left toes' : 'Right toes'; document.querySelectorAll('#toe button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (state.toes?.[sel] ?? 'auto')));
   document.querySelectorAll('#hand button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.move.limb));
   const hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0)), list = problem.holds.filter(h => (h.type !== 'foot' || h.id === state.move.to) && h.id !== state.on[state.move.limb] && (h.id !== state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] || fitsTwo(h)) && (state.move.own && h.id === state.move.to /* dragged there, however far */ || (problem.way ? Math.min(...['LH', 'RH'].map(L => Math.abs(h.u - (holdOf(state.on[L])?.u ?? 9)))) < 1 : Math.abs(h.v - hi) < 1.25))).sort((a, b) => problem.way ? a.u - b.u : a.v - b.v); if (!list.some(h => h.id === state.move.to)) state.move = nextMove(problem, state.on, state.move.limb);
-  $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase()}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to; for (const l of labels) { const t = l.id === state.move.to; if (!l.foot) { l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : l.tag; l.s.className = t ? 'tgt' : l.id === 'top' ? 'end' : ''; } }
+  $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase() + (tiltOf(h) ? ` tilted ${tiltOf(h) > 0 ? 'right' : 'left'}` : '')}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to; for (const l of labels) { const t = l.id === state.move.to; if (!l.foot) { l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : l.tag; l.s.className = t ? 'tgt' : l.id === 'top' ? 'end' : ''; } }
   if (innerWidth <= 900 && $('#panel').offsetHeight !== panelH) size();
   for (const [id, r] of Object.entries(rings)) { r.visible = true; r.material.color.set(state.on[sel] === id ? '#ffffff' : '#17191c'); } dirty = true;
 }
@@ -267,7 +267,7 @@ $('#pick').onchange = e => { const v = e.target.value; if (!busy && v === 'new')
 const keep_ = { get(k) { try { return localStorage.getItem('climb-lab.' + k); } catch { return null; } }, drop(k) { try { localStorage.removeItem('climb-lab.' + k); } catch { /* nothing kept */ } }, set(k, v) { try { localStorage.setItem('climb-lab.' + k, v); } catch { /* private browsing: just not remembered */ } } };
 function layHolds(p, seed) { // puts a wall's holds, rings and labels up
   controls.maxDistance = Math.max(7, (p.height + 0.9) * 1.62); gym.tilt(p.angle); gym.rise(p.height + (build.on ? 1.3 : 0.45)); if (holdsG) { holdsG.removeFromParent(); holdsG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } holdsG = new THREE.Group(); gym.wall.add(holdsG); rings = {}; handRings = {}; $('#labels').innerHTML = ''; labels = [];
-  p.holds.forEach((h, k) => { const m = holdMesh(h.type, p.colour, k + 3 + seed * 9, bulk(h)), foot = h.type === 'foot'; const [su, sv] = sit(h), hu = h.u + su, hv = h.v + sv; m.position.set(hu, hv, 0); holdsG.add(m); const tag = foot ? h.id.slice(1) : h.id === 'top' ? h.end ? 'Finish' : 'Top' : h.id.toUpperCase();
+  p.holds.forEach((h, k) => { const m = holdMesh(h.type, p.colour, k + 3 + seed * 9, bulk(h)), foot = h.type === 'foot'; const [su, sv] = sit(h), hu = h.u + su, hv = h.v + sv; m.position.set(hu, hv, 0); m.rotation.z = -tiltOf(h) * Math.PI / 180; holdsG.add(m); const tag = foot ? h.id.slice(1) : h.id === 'top' ? h.end ? 'Finish' : 'Top' : h.id.toUpperCase();
     const r = new THREE.Mesh(foot ? new THREE.RingGeometry(0.082, 0.092, 48) : new THREE.RingGeometry(0.115, 0.125, 48), new THREE.MeshBasicMaterial({ color: foot ? '#17191c' : '#ffffff' })); r.position.set(hu, hv, 0.004); r.visible = foot; holdsG.add(r); (foot ? rings : handRings)[h.id] = r;
     const pick = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(hu, hv, 0.03); pick.userData.pick = h.id; holdsG.add(pick);
     const s = document.createElement('span'); s.textContent = tag; $('#labels').append(s); labels.push({ s, id: h.id, tag, foot, p: new THREE.Vector3(hu + (foot ? 0.11 : 0.12), hv - 0.02, 0.05) }); });

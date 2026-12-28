@@ -26,6 +26,7 @@
   <div class="seg" id="way" role="group" aria-label="Which way the climb goes"><button data-w="up">Climb up</button><button data-w="left">← Traverse</button><button data-w="right">Traverse →</button></div>
   <div id="types" role="group" aria-label="Type of hold"></div><p id="about"></p>
   <div class="line"><div class="seg" id="sizes" role="group" aria-label="Size"><button data-z="small">Small</button><button data-z="normal">Normal</button><button data-z="big">Big</button></div><button id="up" class="quiet" aria-label="Look higher">▲</button><button id="down" class="quiet" aria-label="Look lower">▼</button></div>
+  <label class="field" id="tiltline">Tilt <output id="btiltsay"></output><input type="range" id="btilt" min="-90" max="90" step="5" value="0"></label>
   <label id="pholine" hidden><input type="checkbox" id="phshow" checked> Show photo</label>
   <div class="line"><button id="undo" class="quiet">Undo</button><button id="remove" class="quiet">Remove hold</button></div>
   <div class="line"><button id="bcheck" class="quiet">Check it</button><button id="bgo" class="go">Climb it</button></div>
