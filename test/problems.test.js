@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { body } from './helpers.mjs'; import { PROBLEMS } from '../src/problems.js'; import { makeSetup, solve } from '../src/solve.js'; import { judge } from '../src/judge.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { body } from './helpers.mjs'; import { PROBLEMS, nextMove } from '../src/problems.js'; import { makeSetup, solve } from '../src/solve.js'; import { judge } from '../src/judge.js';
 const move = (id, LF, RF, turn, flag, phase = 'reach') => { const p = PROBLEMS.find(q => q.id === id), s = solve(makeSetup(p, { on: { ...p.start.on, LF, RF }, turn, flag }, phase), body); return judge(s); };
 const cases = [ // what a climber would expect
   ['barn-door', 'f2', 'f1', 'square', 'side', 'reach'], ['barn-door', null, 'f1', 'square', 'side', 'swing'], ['barn-door', null, 'f1', 'square', 'back', 'ok'], ['barn-door', null, 'f1', 'square', 'inside', 'ok'], ['barn-door', 'f1', null, 'square', 'side', 'ok'], ['barn-door', 'f1', null, 'square', 'back', 'swing'],
@@ -11,3 +11,5 @@ test('standing only on the low foothold with the wrong leg free cannot be held, 
 test('the position each problem opens in can be held', () => { for (const p of PROBLEMS) assert.ok(move(p.id, p.start.on.LF, p.start.on.RF, p.start.turn, p.start.flag, 'start').ok, p.id); });
 
 test('the low left foothold cannot be stood on with only the right foot', () => assert.equal(move('barn-door', null, 'f2', 'square', 'side', 'start').ok, false));
+
+test('traverses: the leading hand goes on, the other follows, and every step gets nearer the finish', () => { for (const p of PROBLEMS.filter(p => p.way)) { const on = { ...p.start.on }; let n = 0; while (on.LH !== 'top' && on.RH !== 'top') { const m = nextMove(p, on); assert.ok(m.to !== on.LH && m.to !== on.RH, p.id); on[m.limb] = m.to; assert.ok(++n < 40, p.id); } assert.equal(on[p.way === 'right' ? 'RH' : 'LH'], 'top'); assert.equal(n, 2 * p.holds.filter(h => h.type !== 'foot').length - 5); } });

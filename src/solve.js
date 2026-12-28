@@ -11,13 +11,17 @@ export const HOLDS = {
   sideR:    { name: 'Sidepull', axis: [0.80, 0.38, -0.46], half: 42, cap: 0.80, grip: 'crimp' },  // good edge faces right: pull it left
   sideL:    { name: 'Sidepull', axis: [-0.80, 0.38, -0.46], half: 42, cap: 0.80, grip: 'crimp' },
   sloper:   { name: 'Sloper',   axis: [0, 0.72, 0.30], half: 36, cap: 0.7, grip: 'sloper' },
+  pinch:    { name: 'Pinch',    axis: [0, 0.88, -0.32], half: 44, cap: 0.62, grip: 'pinch', across: 0.75 },      // held by squeezing, so it works a little in every direction and never very well
+  pocket:   { name: 'Pocket',   axis: [0, 0.78, -0.62], half: 50, cap: 0.55, grip: 'pocket' },                  // deep, but only two fingers fit
+  under:    { name: 'Undercling', axis: [0, -0.74, -0.67], half: 44, cap: 0.95, grip: 'under' },                 // pulled up and out, against your own feet
   foot:     { name: 'Foothold', axis: [0, 0.92, 0.25], half: 50, cap: 1.6, grip: 'crimp' },
 };
 // Where the hold's body sits around the point the fingers hold, so hands meet its edge and not its middle: [right, up]. out: how far the knuckles stand off that point.
-const SIT = { jug: { at: [0, -0.083], out: 0.055 }, crimp: { at: [0, -0.023], out: 0.045 }, sideR: { at: [-0.030, -0.017], out: 0.045 }, sideL: { at: [0.030, -0.017], out: 0.045 }, sloper: { at: [0, -0.06], out: 0.06 }, foot: { at: [0, 0], out: 0.055 } };
-export const sit = h => SIT[h.type].at;
-const WIDE = { jug: 0.196, sloper: 0.22, crimp: 0.124, foot: 0.104, sideR: 0.072, sideL: 0.072 }; // metres across
-export const fitsTwo = h => WIDE[h.type] >= 0.17; // two hands side by side
+const SIT = { jug: { at: [0, -0.083], out: 0.055 }, crimp: { at: [0, -0.023], out: 0.045 }, sideR: { at: [-0.030, -0.017], out: 0.045 }, sideL: { at: [0.030, -0.017], out: 0.045 }, sloper: { at: [0, -0.06], out: 0.06 }, pinch: { at: [0.0, -0.03], out: 0.056 }, pocket: { at: [0, -0.02], out: 0.05 }, under: { at: [0, 0.052], out: 0.034 }, foot: { at: [0, 0], out: 0.055 } };
+export const bulk = h => Math.sqrt(h.size ?? 1); // how much bigger or smaller a hold looks for its strength
+export const sit = h => SIT[h.type].at.map(v => v * bulk(h));
+const WIDE = { jug: 0.196, sloper: 0.22, crimp: 0.124, foot: 0.104, sideR: 0.072, sideL: 0.072, pinch: 0.064, pocket: 0.12, under: 0.16 }; // metres across
+export const fitsTwo = h => WIDE[h.type] * bulk(h) >= 0.17; // two hands side by side
 const CHIP = { axis: [0, 0.92, -0.30], half: 36, cap: 0.4, grip: 'crimp' }; // a foothold used as a hand hold: tiny, but you can pinch some weight on it
 const FOOT = { axis: [0, 0.92, 0.22], half: 50, cap: 1.6 }, SMEAR = { axis: [0, 0, 1], half: 34, cap: 0.35 };
 const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2]));
@@ -30,10 +34,10 @@ export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
     if (drag || (hand && !h)) { // in the air: it has somewhere to be, but nothing to hold
       const [u, v] = drag ? drag.at : state.free?.[L] ?? [L === 'LH' ? -0.3 : 0.3, Math.max(1.5, (H(state.on[L === 'LH' ? 'RH' : 'LH'])?.v ?? 1.7) - 0.2)]; set[L] = hand ? { p: onWall(w, u, v, 0.05), f: w.V, grip: 'rest' } : { p: onWall(w, u, v, 0.03), free: 1, crossed: 0 };
     } else if (hand) {
-      const T = h.type === 'foot' ? CHIP : HOLDS[h.type], ax = T.axis, p = onWall(w, h.u + (match ? (L === 'LH' ? -0.048 : 0.048) : 0), h.v + (h.type === 'foot' ? 0.029 : 0), h.type === 'jug' ? 0.045 : 0.03), f = dir(w, [ax[0] * 0.85, Math.max(ax[1], 0.35), 0.0]);
-      set[L] = { p, f, grip: T.grip, out: SIT[h.type].out, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1) * (match && phase === 'start' ? 0.6 : 1), cost: 1 });
+      const T = h.type === 'foot' ? CHIP : HOLDS[h.type], ax = T.axis, p = onWall(w, h.u + (match ? (L === 'LH' ? -0.048 : 0.048) : 0), h.v + (h.type === 'foot' ? 0.029 : 0), h.type === 'jug' ? 0.045 : 0.03), under = h.type === 'under', f = under ? dir(w, [0, 0.42, -0.9]) : dir(w, [T.across ? T.across * (L === 'LH' ? -1 : 1) : ax[0] * 0.85, Math.max(ax[1], 0.35), 0.0]); // a pinch goes between fingers and thumb, so the hand turns outward
+      set[L] = { p, f, n: under ? dir(w, [0, 0.9, 0.42]) : mul(w.N, -1), /* which way the palm faces */ grip: T.grip, out: SIT[h.type].out, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1) * (match && phase === 'start' ? 0.6 : 1), cost: 1 });
     } else if (h) {
-      const p = onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : h.type === 'jug' ? -0.01 : 0.02), 0.035); set[L] = { p, hold: h.id };
+      const p = onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : h.type === 'jug' ? -0.01 : h.type === 'under' ? 0.095 : 0.02), 0.035); set[L] = { p, hold: h.id };
       set.contacts.push({ id: L, p, edges: edges(dir(w, FOOT.axis), FOOT.half * deg), axis: dir(w, FOOT.axis), half: FOOT.half * deg, cap: FOOT.cap, cost: 0.12 });
     } else { if (set.flag) set[L] = { p: onWall(w, 0.2, 0.3, 0.2), free: 1, crossed: 0 }; else { set[L] = { flag: state.flag }; set.flag = L; } }
   }

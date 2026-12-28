@@ -40,7 +40,7 @@ function limb(a, b, l1, l2, pole, sw, lock = 0.998) {
   return { m, e: mad(a, ax, D), gap, squash, bend: Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - D * D) / (2 * l1 * l2), -1, 1)) };
 }
 
-// set: { wall, LH:{p, f, grip}, RH, LF:{p}|{flag:'side'|'inside'|'back'}, RF }. p is a world point; f is the finger direction.
+// set: { wall, LH:{p, f, grip}, RH, LF:{p}|{flag:'side'|'inside'|'back'}, RF }. p is a world point; f is the finger direction; n is where the palm faces (the wall, unless given).
 export function poseBody(x, set, m) {
   const w = set.wall, o = { set, q: {}, gap: {}, bend: {} };
   const pel = o.pelvis = onWall(w, x[P.u], x[P.v], x[P.n]);
@@ -54,7 +54,7 @@ export function poseBody(x, set, m) {
   for (const s of ['L', 'R']) {
     const g = m[s], sg = s === 'L' ? 1 : -1, out = rot(C, [sg, 0, 0]), H = set[s + 'H'];
     // arm: the grip point fixes the hand, the hand fixes the wrist
-    const f = rot(qaxis(w.N, x[P['hd' + s]] ?? 0), norm(H.f)), wrist = o['wrist' + s] = add(mad(H.p, f, -(g.palm + 0.028)), mul(w.N, H.out ?? 0.030));
+    const n = H.n ?? mul(w.N, -1), f = rot(qaxis(mul(n, -1), x[P['hd' + s]] ?? 0), norm(H.f)), wrist = o['wrist' + s] = add(mad(H.p, f, -(g.palm + 0.028)), mul(n, -(H.out ?? 0.030)));
     const cl = add(top, rot(C, g.clav)), sh0 = add(cl, rot(C, g.sh)), rise = clamp(dot(norm(sub(wrist, sh0)), up), 0, 1), push = clamp(dot(norm(sub(wrist, sh0)), fwd), 0, 1);
     const qc = o.q['clav' + s] = qmul(qaxis(rot(C, Z), sg * 0.42 * rise), qmul(qaxis(up, -sg * 0.22 * push), C)), sh = o['sh' + s] = add(cl, rot(qc, g.sh));
     const A = limb(sh, wrist, g.ua, g.fa, add(add(mul(up, -0.75), mul(out, 0.6)), mul(fwd, -0.35)), sg * x[P['el' + s]]);
@@ -62,7 +62,7 @@ export function poseBody(x, set, m) {
     const ud = norm(sub(A.m, sh)), fd = norm(sub(A.e, A.m)), h = A.bend > 0.02 ? cross(ud, fd) : cross(ud, perp(up, ud));
     const qu = frameTo(g.uaDir, g.elHinge, ud, h), base = qmul(swing(rot(qc, g.uaDir), ud), qc);
     o.q['upper' + s] = [slerp(base, qu, 0.5), qu];
-    const qf = qmul(swing(rot(qu, g.faDir), fd), qu), qh = o.q['hand' + s] = frameTo(g.finger, g.palmN, f, mul(w.N, -1)), qh0 = qmul(swing(rot(qh, g.faDir), fd), qh);
+    const qf = qmul(swing(rot(qu, g.faDir), fd), qu), qh = o.q['hand' + s] = frameTo(g.finger, g.palmN, f, n), qh0 = qmul(swing(rot(qh, g.faDir), fd), qh);
     o.q['fore' + s] = [slerp(qf, qh0, 0.25), slerp(qf, qh0, 0.75)]; o['f' + s] = f;
     // leg: the toe fixes the foot, the foot fixes the ankle
     const F = set[s + 'F'], hip = o['hip' + s] = add(pel, rot(Q, g.hip)), other = s === 'L' ? 'R' : 'L';

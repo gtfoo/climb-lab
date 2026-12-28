@@ -23,22 +23,25 @@ function panel(seed, tone) {
   return new THREE.MeshStandardMaterial({ map: tex(col), bumpMap: tex(bump, false), bumpScale: 0.9, roughness: 0.88 });
 }
 
-const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], foot: [0.052, 0.034, 0.046] };
-export function holdMesh(type, colour, seed = 1) {
-  const r = rnd(seed * 977 + 13), s = HSHAPE[type], g = new THREE.SphereGeometry(1, 56, 40), p = g.attributes.position, ph = [r() * 9, r() * 9, r() * 9, r() * 9], v = new THREE.Vector3();
+const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], pinch: [0.032, 0.088, 0.058], pocket: [0.082, 0.062, 0.05], under: [0.088, 0.05, 0.062], foot: [0.052, 0.034, 0.046] };
+export function holdMesh(type, colour, seed = 1, size = 1) {
+  const r = rnd(seed * 977 + 13), s = HSHAPE[type], g = new THREE.SphereGeometry(1, 56, 40), p = g.attributes.position, ph = [r() * 9, r() * 9, r() * 9, r() * 9], v = new THREE.Vector3(), dark = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); const sq = 1 / Math.pow(Math.abs(v.x) ** 2.7 + Math.abs(v.y) ** 2.7 + Math.abs(v.z) ** 2.7, 1 / 2.7); v.multiplyScalar(sq);
     const wob = 1 + 0.07 * Math.sin(v.x * 3 + ph[0]) + 0.05 * Math.sin(v.y * 4 + ph[1]) + 0.035 * Math.sin(v.x * 7 + v.z * 5 + ph[2]); let x = v.x * s[0] * wob, y = v.y * s[1] * wob, z = Math.max(v.z, -0.05) * s[2] * wob;
     const taper = 1 - 0.28 * Math.max(0, v.z); x *= taper; if (type !== 'jug') y *= taper;
     if (type === 'jug' && v.y > 0) { const k = Math.exp(-((v.z - 0.38) ** 2) / 0.07) * Math.max(0, 1 - v.x * v.x); y -= k * s[1] * 1.05 * v.y; } // the bucket behind the lip
+    if (type === 'under' && v.y < 0) { const k = Math.exp(-((v.z - 0.3) ** 2) / 0.09) * Math.max(0, 1 - v.x * v.x); y -= k * s[1] * 0.72 * v.y; } // hollow underneath, for the fingers
+    if (type === 'pinch') x *= 1 - 0.3 * (1 - v.y * v.y) * Math.max(0, 1 - v.z); // waisted
+    if (type === 'pocket') { const k = Math.exp(-(((x / 0.027) ** 2 + ((y - 0.006) / 0.017) ** 2) ** 2)) * (v.z > 0 ? 1 : 0); z -= k * s[2] * 0.92; dark[i] = k; } // the hole
     if (type === 'sideR' && v.x > 0) x -= Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
     if (type === 'sideL' && v.x < 0) x += Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
     p.setXYZ(i, x, y, Math.max(z, 0));
   }
-  g.computeVertexNormals();
-  const m = detail(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.72 }), 'n3(vRest*900.)*.7+n3(vRest*350.)*.8', 0.0006, 'float ch=smoothstep(.0,.03,vRest.y)*.55*n3(vRest*70.)+.12*n3(vRest*30.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.92,.89),clamp(ch,0.,.5));');
+  g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: p.count * 3 }, (_, i) => 1 - 0.85 * dark[i / 3 | 0]), 3));
+  const m = detail(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.72, vertexColors: true }), 'n3(vRest*900.)*.7+n3(vRest*350.)*.8', 0.0006, 'float ch=smoothstep(.0,.03,vRest.y)*.55*n3(vRest*70.)+.12*n3(vRest*30.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.92,.89),clamp(ch,0.,.5));');
   const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true;
-  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type !== 'foot') o.add(bolt); return o;
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type === 'pocket') bolt.position.set(0.052, -0.022, s[2] * 0.72); if (type !== 'foot') o.add(bolt); o.scale.setScalar(size); return o;
 }
 
 export function buildGym(renderer, scene) {
@@ -56,5 +59,5 @@ export function buildGym(renderer, scene) {
   // the room behind the camera and to the sides
   const plaster = new THREE.MeshStandardMaterial({ color: '#c9c5bb', roughness: 0.95 }); for (const x of [-5.6, 5.6]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), plaster); e.position.set(x, 6.7, 4.5); e.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; e.receiveShadow = true; scene.add(e); }
   const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 14), plaster); back.position.set(0, 6.7, 11); back.rotation.y = Math.PI; scene.add(back);
-  return { wall, sun, light(y) { sun.position.y = 4.3 + y; sun.target.position.y = y; }, rise(h) { const n = Math.max(4, Math.ceil((h + 0.15) / 1.2)), top = n * 1.2 - 0.15; for (const e of rows) e.visible = e.userData.v < top - 0.1; trim.position.y = top + 0.07; }, tilt(deg) { wall.rotation.x = deg * Math.PI / 180; } };
+  return { wall, sun, light(y, x = 0) { sun.position.set(x - 2.6, 4.3 + y, 5.2); sun.target.position.set(x, y, 0.2); }, rise(h) { const n = Math.max(4, Math.ceil((h + 0.15) / 1.2)), top = n * 1.2 - 0.15; for (const e of rows) e.visible = e.userData.v < top - 0.1; trim.position.y = top + 0.07; }, tilt(deg) { wall.rotation.x = deg * Math.PI / 180; } };
 }

@@ -46,6 +46,10 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 - Legs have limits too: ankle, foot roll, knee twist and hip roll (`LEG` in `src/body.js`). A standing leg past them is refused as "Leg can't bend that way". `tools/legs.mjs` measures them; add positions people report as impossible to `REPORTED` there, and `test/legs.test.js` keeps them fixed.
 - Each foot turns by itself, or can be set to toes in, at the wall or out. In Drag only, tap a standing foot to cycle through them.
 
+## Your own walls
+
+My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, tap one to change it. The start and finish follow from the holds: lowest to highest, or end to end for a traverse. "Check it" sends the model climber up and estimates a grade. Walls are kept in the browser's own storage. A shared link carries the whole wall after the `#`, so the server never sees it, and everything read from a link is checked in `src/walls.js`. The order of `TYPES` there is part of every link: only add to the end.
+
 ## Feedback
 
 The Feedback box posts to `/api/feedback`, handled by `server/feedback.mjs`: no dependencies, loopback only, port 3009, mails through Resend. Its settings (`FEEDBACK_TO`, `FEEDBACK_FROM`, `RESEND_API_KEY`) live only in a private file on the server. The button appears, and the program is deployed, once the repository variable `FEEDBACK` is `1`.

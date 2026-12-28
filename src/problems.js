@@ -16,8 +16,8 @@ export const PROBLEMS = [
 // Whole climbs. Hands are [type, across, up, size], feet are [across, up]; metres on the wall. Size scales how much a hold can take.
 // Grades are estimates: see tools/climb.mjs for how hard each one works the model climber.
 export function climb(id, name, grade, angle, colour, goal, hands, feet, more = {}) {
-  const holds = [...hands.map(([type, u, v, size = 1], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size })), ...feet.map(([u, v], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v }))];
-  return { id, name, grade, angle, colour, goal, holds, climb: true, move: { limb: 'LH', to: 'c' }, sel: 'LF', eye: 1.32, height: Math.max(...hands.map(h => h[2])), start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' }, ...more };
+  const holds = [...hands.map(([type, u, v, size = 1], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size, ...(more.way && i === hands.length - 1 ? { end: true } : {}) })), ...feet.map(([u, v], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v }))];
+  return { id, name, grade, angle, colour, goal, holds, climb: true, move: { limb: 'LH', to: 'c' }, sel: 'LF', eye: 1.32, height: Math.max(...hands.map(h => h[2])), start: { on: more.way === 'left' ? { LH: 'b', RH: 'a', LF: 'f2', RF: 'f1' } : { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' }, ...more };
 }
 PROBLEMS.push(
   climb('ladder', 'First ladder', 'V0', 2, '#3f8f4f', 'Big holds all the way. Move your feet up before you reach.',
@@ -74,9 +74,38 @@ PROBLEMS.push(
     holds: [ { id: 'a', type: 'crimp', size: 0.6, u: -0.20, v: 1.75 }, { id: 'b', type: 'jug', u: 0.20, v: 1.75 }, { id: 'f1', type: 'foot', u: -0.28, v: 0.65 }, { id: 'f2', type: 'foot', u: 0.28, v: 0.68 }, { id: 'top', type: 'jug', u: 0.02, v: 2.50 } ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } },
 );
+PROBLEMS.push(
+  climb('odd-shapes', 'Odd shapes', 'V2', 12, '#a8508f', 'Pinches, pockets and an undercling. Each one wants to be pulled a different way.',
+    [['jug', -0.18, 1.58], ['pinch', 0.20, 1.68, 1.25], ['under', -0.22, 2.02], ['pocket', 0.26, 2.34], ['pinch', -0.20, 2.76, 1.25], ['jug', 0.20, 3.18], ['pocket', -0.20, 3.56], ['jug', 0.06, 3.98]],
+    [[-0.26, 0.40], [0.26, 0.46], [-0.38, 0.92], [0.36, 1.18], [-0.44, 1.55], [0.44, 1.95], [-0.42, 2.32], [0.44, 2.58]]),
+);
+// Traverses: holds and footholds are listed in the order you meet them.
+PROBLEMS.push(
+  climb('sidewalk', 'Sidewalk', 'V1', 3, '#2f7fb8', 'A traverse to the right on big holds. Hand, foot, foot, hand: keep your feet under you.',
+    [['jug', -1.62, 1.62], ['jug', -1.24, 1.70], ['jug', -0.80, 1.64], ['jug', -0.38, 1.74], ['jug', 0.06, 1.66], ['jug', 0.48, 1.76], ['jug', 0.92, 1.70], ['jug', 1.36, 1.82]],
+    [[-1.66, 0.42], [-1.22, 0.48], [-0.82, 0.40], [-0.40, 0.52], [0.02, 0.44], [0.44, 0.54], [0.88, 0.46], [1.30, 0.56]], { way: 'right' }),
+  climb('window-shopping', 'Window shopping', 'V2', 5, '#c4567a', 'A traverse to the right with a different grip at every stop.',
+    [['jug', -1.50, 1.64], ['crimp', -1.12, 1.74], ['sloper', -0.74, 1.70, 1.25], ['pinch', -0.34, 1.80, 1.25], ['jug', 0.06, 1.72], ['pocket', 0.44, 1.82], ['sideR', 0.82, 1.80], ['jug', 1.22, 1.88]],
+    [[-1.54, 0.42], [-1.10, 0.50], [-0.72, 0.44], [-0.32, 0.56], [0.06, 0.48], [0.44, 0.58], [0.82, 0.50], [1.20, 0.60]], { way: 'right' }),
+  climb('crab-walk', 'Crab walk', 'V3', 10, '#c9a21a', 'A traverse to the left on edges. Get your weight across before you let go.',
+    [['jug', 1.60, 1.66], ['crimp', 1.22, 1.76], ['crimp', 0.82, 1.68], ['sideL', 0.40, 1.80], ['jug', -0.02, 1.70], ['crimp', -0.42, 1.80], ['crimp', -0.82, 1.72], ['jug', -1.26, 1.84]],
+    [[1.62, 0.44], [1.20, 0.52], [0.84, 0.46], [0.44, 0.58], [0.04, 0.46], [-0.38, 0.56], [-0.80, 0.48], [-1.20, 0.60]], { way: 'left' }),
+  climb('over-the-hump', 'Over the hump', 'V4', 24, '#8b3fa8', 'A steep traverse to the right, up over the hump and down to the finish.',
+    [['jug', -1.58, 1.62], ['crimp', -1.20, 1.72], ['pinch', -0.80, 1.84, 1.25], ['crimp', -0.40, 1.96], ['sideR', 0.02, 2.04], ['jug', 0.42, 1.94], ['crimp', 0.82, 1.82], ['crimp', 1.20, 1.76], ['jug', 1.60, 1.86]],
+    [[-1.60, 0.46], [-1.18, 0.52], [-0.80, 0.62], [-0.40, 0.74], [0.02, 0.80], [0.42, 0.72], [0.82, 0.62], [1.20, 0.54], [1.58, 0.62]], { way: 'right' }),
+);
 // What the menus show, easiest first. The number in PROBLEMS never changes.
 const GRADES = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', '5c', '6a', '6b+', '7a'];
 export const LESSONS = PROBLEMS.filter(p => !p.climb).sort((a, b) => a.order - b.order), CLIMBS = PROBLEMS.filter(p => p.climb).sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
-export const holdName = h => !h ? 'nothing' : h.id === 'top' ? 'the top' : h.type === 'foot' ? 'hold ' + h.id.slice(1) : 'hold ' + h.id.toUpperCase();
-// The next hold a climber would go for: the lowest free one above both hands, with the hand that is lower.
-export function nextMove(p, on, limb) { const H = id => p.holds.find(h => h.id === id), v = L => H(on[L])?.v ?? 0, hi = Math.max(v('LH'), v('RH')), to = p.holds.filter(h => h.type !== 'foot' && h.id !== on.LH && h.id !== on.RH && h.v > hi).sort((a, b) => a.v - b.v)[0]; limb ??= v('LH') <= v('RH') ? 'LH' : 'RH'; return { limb, to: to?.id ?? 'top' }; }
+export const holdName = h => !h ? 'nothing' : h.id === 'top' ? h.end ? 'the finish' : 'the top' : h.type === 'foot' ? 'hold ' + h.id.slice(1) : 'hold ' + h.id.toUpperCase();
+// The moves a climber would think of next, best first. Upward: the lowest free hold above both hands, with the lower hand.
+// Sideways (way: 'right' or 'left'): the holds are taken in order. The leading hand goes on, then the other hand follows to the hold behind it.
+export function nextMoves(p, on) {
+  if (p.way) {
+    const line = p.holds.filter(h => h.type !== 'foot').map(h => h.id), at = L => line.indexOf(on[L]), lead = p.way === 'right' ? 'RH' : 'LH', trail = lead === 'RH' ? 'LH' : 'RH', far = Math.max(at(lead), at(trail)), go = L => ({ limb: L, to: line[Math.min(far + 1, line.length - 1)] });
+    return at(lead) - at(trail) > 1 ? [{ limb: trail, to: line[at(lead) - 1] }, go(lead)] : [go(lead), go(trail)];
+  }
+  const H = id => p.holds.find(h => h.id === id), v = L => H(on[L])?.v ?? 0, hi = Math.max(v('LH'), v('RH')), to = p.holds.filter(h => h.type !== 'foot' && h.id !== on.LH && h.id !== on.RH && h.v > hi).sort((a, b) => a.v - b.v)[0]?.id ?? 'top', limb = v('LH') <= v('RH') ? 'LH' : 'RH';
+  return [{ limb, to }, { limb: limb === 'LH' ? 'RH' : 'LH', to }];
+}
+export const nextMove = (p, on, limb) => { const m = nextMoves(p, on); return limb ? m.find(x => x.limb === limb) ?? m[0] : m[0]; };
