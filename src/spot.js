@@ -54,7 +54,7 @@ export function patches(L, w, h, ppm, colours, match = 0.5) {
   const list = [], stack = new Int32Array(n), least = (0.022 * ppm) ** 2; // smaller than about 2 cm across is dirt, a bolt or tape
   for (let i = 0; i < n; i++) { if (mask[i] !== 1) continue; let top = 0, area = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, sx = 0, sy = 0, xx = 0, yy = 0, xy = 0; stack[top++] = i; mask[i] = 2;
     while (top) { const at = stack[--top], x = at % w, y = (at - x) / w; area++; sx += x; sy += y; xx += x * x; yy += y * y; xy += x * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x && mask[at - 1] === 1) { mask[at - 1] = 2; stack[top++] = at - 1; } if (x < w - 1 && mask[at + 1] === 1) { mask[at + 1] = 2; stack[top++] = at + 1; } if (y && mask[at - w] === 1) { mask[at - w] = 2; stack[top++] = at - w; } if (y < h - 1 && mask[at + w] === 1) { mask[at + w] = 2; stack[top++] = at + w; } }
-    if (area >= least && Math.max(x1 - x0, y1 - y0) < 0.9 * ppm && !((!x0 || !y0 || x1 === w - 1 || y1 === h - 1) && Math.min(x1 - x0, y1 - y0) < 0.07 * ppm) /* a sliver at the edge belongs to something outside the section */) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1, ...lie(xx / area - (sx / area) ** 2, yy / area - (sy / area) ** 2, xy / area - sx * sy / area / area) }); }
+    if (area >= least && Math.max(x1 - x0, y1 - y0) < 1.4 * ppm && !((!x0 || !y0 || x1 === w - 1 || y1 === h - 1) && Math.min(x1 - x0, y1 - y0) < 0.07 * ppm) /* a sliver at the edge belongs to something outside the section */) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1, ...lie(xx / area - (sx / area) ** 2, yy / area - (sy / area) ** 2, xy / area - sx * sy / area / area) }); }
   return { list: list.sort((a, b) => b.area - a.area), wall: false };
 }
 // A first guess at what each patch is. From the front only its outline shows, so this is a starting point to correct by hand.
@@ -64,12 +64,13 @@ export function guess(wide, tall, up) { // up: metres above the lowest hold of t
 }
 // The same guess for a hold lying at an angle. A long hold is taken to be gripped along its upper side, turned with it; one standing nearly upright is a pinch, leaning.
 export function guessLying(p, ppm, up) {
+  { const w = (p.x1 - p.x0) / ppm, h = (p.y1 - p.y0) / ppm, big = Math.max(w, h); if (big > 0.85 && Math.min(w, h) > 0.55) return { type: 'volume', size: SIZES.big }; } // only the plainly huge: competition holds are often 70 cm across, and an outline can't tell those from a volume
   const wide = (p.x1 - p.x0) / ppm, tall = (p.y1 - p.y0) / ppm, five = a => Math.round(a / 5) * 5; if (!(p.long > p.broad * 1.35)) return guess(wide, tall, up); const steep = Math.abs(p.lean) > 60, tilt = five(steep ? p.lean - Math.sign(p.lean) * 90 : p.lean); if (Math.abs(tilt) < 15) return guess(wide, tall, up);
   const g = steep ? guess(p.broad / ppm, p.long / ppm, up) : guess(p.long / ppm, p.broad / ppm, up); return g.type === 'foot' ? g : { ...g, tilt };
 }
 export function toHolds(list, w, h, ppm) { // patches -> the builder's holds, with u from the middle of the picture and v from its bottom edge
-  const holds = [], n = { hand: 0, foot: 0 }, floor = list.length ? (h - Math.max(...list.map(p => p.y))) / ppm : 0; let left = 0; // whatever is within a leg's length of the lowest hold is for feet
-  for (const p of list) { const u = (p.x - w / 2) / ppm, v = (h - p.y) / ppm, g = guessLying(p, ppm, v - floor), foot = g.type === 'foot'; if (Math.abs(u) > MAX.side || v > MAX.high || holds.some(q => Math.hypot(q.u - u, q.v - v) < 0.12) || (foot ? n.foot >= MAX.feet : n.hand >= MAX.hands)) { left++; continue; } n[foot ? 'foot' : 'hand']++; holds.push({ ...g, u, v }); }
+  const holds = [], n = { hand: 0, foot: 0, volume: 0 }, floor = list.length ? (h - Math.max(...list.map(p => p.y))) / ppm : 0; let left = 0; // whatever is within a leg's length of the lowest hold is for feet
+  for (const p of list) { const u = (p.x - w / 2) / ppm, v = (h - p.y) / ppm, g = guessLying(p, ppm, v - floor), kind = g.type === 'foot' || g.type === 'volume' ? g.type : 'hand'; if (Math.abs(u) > MAX.side || v > MAX.high || holds.some(q => Math.hypot(q.u - u, q.v - v) < 0.12) || n[kind] >= { hand: MAX.hands, foot: MAX.feet, volume: MAX.volumes }[kind]) { left++; continue; } n[kind]++; holds.push({ ...g, u, v }); }
   return { holds, left };
 }
 export const hex = c => { const y = (c[0] + 16) / 116, inv = t => t > 0.2069 ? t ** 3 : (t - 16 / 116) / 7.787, X = inv(y + c[1] / 500) * 0.9505, Y = inv(y), Z = inv(y - c[2] / 200) * 1.089; return '#' + [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z].map(v => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).toString(16).padStart(2, '0')).join(''); };

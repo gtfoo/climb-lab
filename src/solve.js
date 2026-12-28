@@ -2,6 +2,7 @@
 import { add, sub, mul, mad, dot, cross, len, norm, clamp, rot, qinv, lerp } from './vec.js';
 import { poseBody, wristAngles, WRIST, legAngles, LEG, bodyAngles, over, onWall, wallFrame, P, NP, LIMBS } from './body.js';
 import { balance, edges } from './forces.js';
+import { surface, depth, lay } from './volumes.js';
 
 const deg = Math.PI / 180, sq2 = v => 40 * v * v;
 // Pull directions are in wall terms [right, up, out]: the way the hold pushes back on the climber.
@@ -14,39 +15,40 @@ export const HOLDS = {
   pinch:    { name: 'Pinch',    axis: [0, 0.88, -0.32], half: 44, cap: 0.62, grip: 'pinch', across: 0.75 },      // held by squeezing, so it works a little in every direction and never very well
   pocket:   { name: 'Pocket',   axis: [0, 0.78, -0.62], half: 50, cap: 0.55, grip: 'pocket' },                  // deep, but only two fingers fit
   under:    { name: 'Undercling', axis: [0, -0.74, -0.67], half: 44, cap: 0.95, grip: 'under' },                 // pulled up and out, against your own feet
+  face:     { name: 'Volume face', axis: [0, 0, 1], half: 34, cap: 0.8, grip: 'sloper' },                       // only friction: a palm pressed on it
   foot:     { name: 'Foothold', axis: [0, 0.92, 0.25], half: 50, cap: 1.6, grip: 'crimp' },
 };
 // Where the hold's body sits around the point the fingers hold, so hands meet its edge and not its middle: [right, up]. out: how far the knuckles stand off that point.
-const SIT = { jug: { at: [0, -0.083], out: 0.055 }, crimp: { at: [0, -0.023], out: 0.045 }, sideR: { at: [-0.030, -0.017], out: 0.045 }, sideL: { at: [0.030, -0.017], out: 0.045 }, sloper: { at: [0, -0.06], out: 0.06 }, pinch: { at: [0.0, -0.03], out: 0.056 }, pocket: { at: [0, -0.02], out: 0.05 }, under: { at: [0, 0.052], out: 0.034 }, foot: { at: [0, 0], out: 0.055 } };
+const SIT = { jug: { at: [0, -0.083], out: 0.055 }, crimp: { at: [0, -0.023], out: 0.045 }, sideR: { at: [-0.030, -0.017], out: 0.045 }, sideL: { at: [0.030, -0.017], out: 0.045 }, sloper: { at: [0, -0.06], out: 0.06 }, pinch: { at: [0.0, -0.03], out: 0.056 }, pocket: { at: [0, -0.02], out: 0.05 }, under: { at: [0, 0.052], out: 0.034 }, foot: { at: [0, 0], out: 0.055 }, face: { at: [0, 0], out: 0.03 }, volume: { at: [0, 0], out: 0 } };
 export const bulk = h => Math.sqrt(h.size ?? 1); // how much bigger or smaller a hold looks for its strength
 export const tiltOf = h => h.type === 'foot' ? 0 : h.tilt ?? 0; // degrees a hand hold is turned on the wall: positive turns its good edge to face right
 export const turned = (h, [u, v, ...n]) => { const t = tiltOf(h) * deg, c = Math.cos(t), s = Math.sin(t); return t ? [u * c + v * s, v * c - u * s, ...n] : [u, v, ...n]; };
 export const sit = h => turned(h, SIT[h.type].at.map(v => v * bulk(h)));
 const TALL = { jug: 0.124, sloper: 0.18, crimp: 0.056, sideR: 0.15, sideL: 0.15, pinch: 0.176, pocket: 0.124, under: 0.1 };
-const WIDE = { jug: 0.196, sloper: 0.22, crimp: 0.124, foot: 0.104, sideR: 0.072, sideL: 0.072, pinch: 0.064, pocket: 0.12, under: 0.16 }; // metres across
+const WIDE = { jug: 0.196, sloper: 0.22, crimp: 0.124, foot: 0.104, sideR: 0.072, sideL: 0.072, pinch: 0.064, pocket: 0.12, under: 0.16, face: 0.3 }; // metres across
 export const fitsTwo = h => WIDE[h.type] * bulk(h) >= 0.17 && Math.abs(tiltOf(h)) <= 40; // two hands side by side
 const CHIP = { axis: [0, 0.92, -0.30], half: 36, cap: 0.4, grip: 'crimp' }; // a foothold used as a hand hold: tiny, but you can pinch some weight on it
-const FOOT = { axis: [0, 0.92, 0.22], half: 50, cap: 1.6 }, SMEAR = { axis: [0, 0, 1], half: 34, cap: 0.35 };
+const FOOT = { axis: [0, 0.92, 0.22], half: 50, cap: 1.6 }, FACE = { axis: [0, 0, 1], half: 42, cap: 1.6 } /* rubber on a gritty volume */, SMEAR = { axis: [0, 0, 1], half: 34, cap: 0.35 };
 // Fingers follow a tilted edge round until the forearm would have to go flat; past that the hand stays there and the hold is simply worse.
 const fingers = (h, a) => { if (!tiltOf(h)) return a; const [u, v] = turned(h, a), t = clamp(Math.atan2(u, v), -65 * deg, 65 * deg); return [Math.sin(t), Math.cos(t), 0]; };
 // A foot stands on whatever part of a tilted hold is uppermost, and that part slopes.
 const ledge = h => { const t = tiltOf(h) * deg, [a, b] = sit(h), k = bulk(h) / 2; return [h.u + a, h.v + b + k * (WIDE[h.type] * Math.abs(Math.sin(t)) + TALL[h.type] * Math.abs(Math.cos(t))) * 0.8 + 0.01]; };
 const slope = (h, a) => { const t = tiltOf(h); return t ? turned({ type: h.type, tilt: (t - 90 * Math.round(t / 90)) * 0.6 }, a) : a; };
-const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2]));
+const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2])), out_ = (w, p, s) => s.d ? add(p, mul(w.N, s.d)) : p;
 
 export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
-  const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge, arms: state.arms };
+  const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge, arms: state.arms, volumes: problem.volumes?.length ? problem.volumes : null };
   const hid = L => phase === 'reach' && mv.limb === L ? mv.to : state.on[L], match = !!hid('LH') && hid('LH') === hid('RH') && fitsTwo(H(hid('LH'))) && !state.drag?.limb.endsWith('H'); // both hands on one hold: side by side, sharing what it can take
   for (const L of LIMBS) {
-    const hand = L[1] === 'H', moving = phase === 'reach' && mv.limb === L, h = H(moving ? mv.to : state.on[L]), drag = state.drag?.limb === L ? state.drag : null;
+    const hand = L[1] === 'H', moving = phase === 'reach' && mv.limb === L, h = H(moving ? mv.to : state.on[L]), drag = state.drag?.limb === L ? state.drag : null, seat = surface(set.volumes, ...(drag ? drag.at : h ? [h.u, h.v] : [9, 9])), on = a => lay(seat.n, a); // the ground this hold stands on: the wall, or the face of a volume
     if (drag || (hand && !h)) { // in the air: it has somewhere to be, but nothing to hold
-      const [u, v] = drag ? drag.at : state.free?.[L] ?? [L === 'LH' ? -0.3 : 0.3, Math.max(1.5, (H(state.on[L === 'LH' ? 'RH' : 'LH'])?.v ?? 1.7) - 0.2)]; set[L] = hand ? { p: onWall(w, u, v, 0.05), f: w.V, grip: 'rest' } : { p: onWall(w, u, v, 0.03), free: 1, crossed: 0 };
+      const [u, v] = drag ? drag.at : state.free?.[L] ?? [L === 'LH' ? -0.3 : 0.3, Math.max(1.5, (H(state.on[L === 'LH' ? 'RH' : 'LH'])?.v ?? 1.7) - 0.2)]; set[L] = hand ? { p: onWall(w, u, v, 0.05 + seat.d), f: w.V, grip: 'rest' } : { p: onWall(w, u, v, 0.03 + seat.d), free: 1, crossed: 0 };
     } else if (hand) {
-      const T = h.type === 'foot' ? CHIP : HOLDS[h.type], ax = turned(h, T.axis), side = turned(h, [match ? (L === 'LH' ? -0.048 : 0.048) : 0, 0]), p = onWall(w, h.u + side[0], h.v + side[1] + (h.type === 'foot' ? 0.029 : 0), h.type === 'jug' ? 0.045 : 0.03), under = h.type === 'under', f = under ? dir(w, turned(h, [0, 0.42, -0.9])) : dir(w, fingers(h, [T.across ? T.across * (L === 'LH' ? -1 : 1) : T.axis[0] * 0.85, Math.max(T.axis[1], 0.35), 0.0])); // a pinch goes between fingers and thumb, so the hand turns outward
-      set[L] = { p, f, n: under ? dir(w, turned(h, [0, 0.9, 0.42])) : mul(w.N, -1), /* which way the palm faces */ grip: T.grip, out: SIT[h.type].out, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, ax), T.half * deg), axis: dir(w, ax), half: T.half * deg, cap: T.cap * (h.size ?? 1) * (match && phase === 'start' ? 0.6 : 1), cost: 1 });
+      const T = h.type === 'foot' ? CHIP : HOLDS[h.type], ax = turned(h, T.axis), side = turned(h, [match ? (L === 'LH' ? -0.048 : 0.048) : 0, 0]), p = add(onWall(w, h.u, h.v, seat.d), onWall(w, ...on([side[0], side[1] + (h.type === 'foot' ? 0.029 : 0), h.type === 'jug' ? 0.045 : 0.03]))), under = h.type === 'under', f = under ? dir(w, on(turned(h, [0, 0.42, -0.9]))) : dir(w, on(fingers(h, [T.across ? T.across * (L === 'LH' ? -1 : 1) : T.axis[0] * 0.85, Math.max(T.axis[1], 0.35), 0.0]))); // a pinch goes between fingers and thumb, so the hand turns outward
+      set[L] = { p, f, n: under ? dir(w, on(turned(h, [0, 0.9, 0.42]))) : dir(w, on([0, 0, -1])), /* which way the palm faces */ grip: T.grip, out: SIT[h.type].out, hold: h.id }; if (!moving) set.contacts.push({ id: L, p, edges: edges(dir(w, on(ax)), T.half * deg), axis: dir(w, on(ax)), half: T.half * deg, cap: T.cap * (h.size ?? 1) * (match && phase === 'start' ? 0.6 : 1), cost: 1 });
     } else if (h) {
-      const p = tiltOf(h) ? onWall(w, ...ledge(h), 0.035) : onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : h.type === 'jug' ? -0.01 : h.type === 'under' ? 0.095 : 0.02), 0.035), ax = slope(h, FOOT.axis); set[L] = { p, hold: h.id };
-      set.contacts.push({ id: L, p, edges: edges(dir(w, ax), FOOT.half * deg), axis: dir(w, ax), half: FOOT.half * deg, cap: FOOT.cap, cost: 0.12 });
+      const face = h.type === 'face', K = face ? FACE : FOOT, p = face ? add(onWall(w, h.u, h.v, seat.d), mul(dir(w, seat.n), 0.03)) : out_(w, tiltOf(h) ? onWall(w, ...ledge(h), 0.035) : onWall(w, h.u, h.v + (h.type === 'foot' ? 0.028 : h.type === 'jug' ? -0.01 : h.type === 'under' ? 0.095 : 0.02), 0.035), seat), ax = face ? seat.n : on(slope(h, FOOT.axis)); set[L] = { p, hold: h.id };
+      set.contacts.push({ id: L, p, edges: edges(dir(w, ax), K.half * deg), axis: dir(w, ax), half: K.half * deg, cap: K.cap, cost: 0.12 });
     } else { if (set.flag) set[L] = { p: onWall(w, 0.2, 0.3, 0.2), free: 1, crossed: 0 }; else { set[L] = { flag: state.flag }; set.flag = L; } }
   }
   if (set.flag) { const c = { id: set.flag, smear: true, edges: edges(w.N, SMEAR.half * deg), axis: w.N, half: SMEAR.half * deg, cap: SMEAR.cap, cost: 0.5 }; set.contacts.push(c); set.smear = c; }
@@ -89,7 +91,8 @@ export function cost(x, set, m, out) {
   for (const s of ['L', 'R']) { c += 60 * dot(o.torque['el' + s], o.torque['el' + s]) + 14 * dot(o.torque['sh' + s], o.torque['sh' + s]) + 6 * dot(o.torque['kn' + s], o.torque['kn' + s]); }
   // stay out of the wall and out of yourself
   const face = Math.abs(dot(rot(o.q.hips, [0, 0, 1]), w.N)), thick = 0.07 + 0.05 * face; // side-on, a hip fits closer to the wall than a belly does
-  c += 900 * (hinge(N(o.hipL), thick) + hinge(N(o.hipR), thick) + hinge(N(o.spine.at(-1)), 0.17) + hinge(N(o.crown), 0.17) + hinge(N(o.shL), 0.09) + hinge(N(o.shR), 0.09) + hinge(N(o.knL), 0.075) + hinge(N(o.knR), 0.075) + hinge(N(o.elL), 0.06) + hinge(N(o.elR), 0.06) + hinge(N(o.ankL), 0.05) + hinge(N(o.ankR), 0.05));
+  const B = set.volumes ? p => N(p) - depth(set.volumes, U(p), V(p)) : N; // clear of the wall, and of whatever stands out from it
+  c += 900 * (hinge(B(o.hipL), thick) + hinge(B(o.hipR), thick) + hinge(B(o.spine.at(-1)), 0.17) + hinge(B(o.crown), 0.17) + hinge(B(o.shL), 0.09) + hinge(B(o.shR), 0.09) + hinge(B(o.knL), 0.075) + hinge(B(o.knR), 0.075) + hinge(B(o.elL), 0.06) + hinge(B(o.elR), 0.06) + hinge(B(o.ankL), 0.05) + hinge(B(o.ankR), 0.05));
   c += 500 * (hinge(segDist(o.hipL, o.knL, o.knR, o.ankR), 0.12) + hinge(segDist(o.hipR, o.knR, o.knL, o.ankL), 0.12) + hinge(segDist(o.knL, o.ankL, o.knR, o.ankR), 0.10) + hinge(len(sub(o.knL, o.knR)), 0.13));
   c += 300 * (hinge(len(sub(o.crown, o.elL)), 0.17) + hinge(len(sub(o.crown, o.elR)), 0.17));
   { const ft = ['LF', 'RF'].filter(L => set[L].hold).map(L => V(set[L].p)); if (ft.length) c += 7 * hinge(V(o.pelvis) - Math.max(...ft), 0.30); } // nobody rests with their hips below their feet

@@ -1,6 +1,7 @@
 // The wall builder: tap to add a hold, drag to move it, tap one to change it. The page around it is handed in as `host`.
-import { TYPES, SIZES, MAX, isFoot, hands, feet, toProblem, missing, gradeOf, tidy } from './walls.js';
+import { TYPES, SIZES, MAX, isFoot, isVolume, full, hands, toProblem, missing, gradeOf, tidy } from './walls.js';
 import { sit, bulk } from './solve.js';
+import { inside } from './volumes.js';
 import { climbWall } from './beta.js';
 import { reporter } from './physics.js';
 import { holdName, nextMove } from './problems.js';
@@ -8,12 +9,12 @@ const $ = s => document.querySelector(s);
 const ABOUT = {
   jug: ['Jug', 'The best hold. Hang on it from almost any direction.'], crimp: ['Edge', 'Fingertips only. Strong straight down, weak if you lean out.'], sloper: ['Sloper', 'Round and smooth. Holds only while you stay low, right under it.'],
   pinch: ['Pinch', 'Squeezed between fingers and thumb. Works a little in every direction.'], pocket: ['Pocket', 'Deep, but only two fingers fit, so it tires fast.'], under: ['Undercling', 'Held from below, palm up. Pull out on it and push back with your feet.'],
-  sideL: ['Side, left', 'A sidepull with its good edge on the left. Lean right and pull across.'], sideR: ['Side, right', 'A sidepull with its good edge on the right. Lean left and pull across.'], foot: ['Foothold', 'For feet. A hand can only just use it.'],
+  sideL: ['Side, left', 'A sidepull with its good edge on the left. Lean right and pull across.'], sideR: ['Side, right', 'A sidepull with its good edge on the right. Lean left and pull across.'], foot: ['Foothold', 'For feet. A hand can only just use it.'], volume: ['Volume', 'A big raised block. Stand on it, press on it, or put holds on it.'],
 };
 export function builder(host) {
   let wall = null, p = null, type = 'crimp', size = 'normal', tilt = 0, sel = null, undo = [], move = null, view = null, check = 0, sure = 0; // sel: the hold being changed, one of wall.holds
   const say = (t, bad) => { $('#bsay').textContent = t; $('#bsay').classList.toggle('bad', !!bad); }, stop = e => { e.stopImmediatePropagation(); e.preventDefault(); }, snapshot = () => JSON.stringify(wall);
-  const idOf = h => p.holds[p.src.indexOf(h)]?.id, hint = () => sel ? `${holdName(p.holds[p.src.indexOf(sel)]).replace(/^./, c => c.toUpperCase())} selected. Drag it to move it, or pick another type or size.` : 'Tap the wall to add a hold. Tap a hold to change it, or drag it to move it.';
+  const idOf = h => p.holds[p.src.indexOf(h)]?.id, nameOf = h => isVolume(h) ? `volume ${wall.holds.filter(isVolume).indexOf(h) + 1}` : holdName(p.holds[p.src.indexOf(h)]), hint = () => sel ? `${nameOf(sel).replace(/^./, c => c.toUpperCase())} selected. Drag it to move it, or pick another type or size.` : type === 'volume' ? 'Tap the wall to add a volume. Tap a volume to change it, or drag it to move it.' : 'Tap the wall to add a hold. Tap a hold to change it, or drag it to move it.';
   $('#types').innerHTML = TYPES.map(t => `<button data-t="${t}">${ABOUT[t][0]}</button>`).join('');
   const leans = t => t ? `${Math.abs(t)}° to the ${t > 0 ? 'right' : 'left'}` : 'level';
   function draw() { p = toProblem(wall); host.show(p, sel && idOf(sel)); }
@@ -25,32 +26,37 @@ export function builder(host) {
   const stopCheck = () => { if (check) { check = 0; sync(); } };
 
   // ---------- on the wall ----------
-  const near = ([u, v], r, not) => { let best = null; for (const h of wall.holds) { if (h === not) continue; const [a, b] = sit(h), d = Math.hypot(h.u + a - u, h.v + b - v); if (d < r && (!best || d < best.d)) best = { h, d }; } return best?.h; };
+  const near = ([u, v], r, not) => { let best = null; for (const h of wall.holds) { if (h === not || isVolume(h)) continue; const [a, b] = sit(h), d = Math.hypot(h.u + a - u, h.v + b - v); if (d < r && (!best || d < best.d)) best = { h, d }; } return best?.h; };
   const cm = v => Math.round(v * 100) / 100, fits = (h, u, v) => ({ u: cm(Math.max(-MAX.side, Math.min(MAX.side, u))), v: cm(Math.max(MAX.low, Math.min(MAX.high, v))) });
-  const crowded = (h, at) => { const [a, b] = sit(h); return near([at.u + a, at.v + b], isFoot(h) ? 0.09 : 0.11, h); };
+  const block = ([u, v]) => wall.holds.findLast(h => isVolume(h) && inside(h, u, v)); // the volume under a point
+  const crowded = (h, at) => { if (isVolume(h)) return wall.holds.some(o => o !== h && isVolume(o) && Math.hypot(o.u - at.u, o.v - at.v) < 0.3); const [a, b] = sit(h); return near([at.u + a, at.v + b], isFoot(h) ? 0.09 : 0.11, h); };
   const el = host.canvas; let tap = null; const fingers = new Set();
   el.addEventListener('pointerdown', e => {
-    if (!wall) return; fingers.add(e.pointerId); if (fingers.size > 1) { if (move) { stop(e); return; } tap = null; return; } if (e.button) return; const at = host.at(e), h = at && near(at, e.pointerType === 'mouse' ? 0.1 : 0.14); tap = { x: e.clientX, y: e.clientY, h, at };
-    if (h) { stop(e); el.setPointerCapture(e.pointerId); move = { id: e.pointerId, h, du: h.u - at[0], dv: h.v - at[1], from: { u: h.u, v: h.v }, before: snapshot(), on: false }; }
+    if (!wall) return; fingers.add(e.pointerId); if (fingers.size > 1) { if (move) { stop(e); return; } tap = null; return; } if (e.button) return; const at = host.at(e), h = at && (near(at, e.pointerType === 'mouse' ? 0.1 : 0.14) ?? block(at)); tap = { x: e.clientX, y: e.clientY, h, at };
+    if (h) { stop(e); el.setPointerCapture(e.pointerId); move = { id: e.pointerId, h, du: h.u - at[0], dv: h.v - at[1], from: { u: h.u, v: h.v }, riders: isVolume(h) ? wall.holds.filter(o => !isVolume(o) && inside(h, o.u, o.v)).map(o => ({ o, u: o.u, v: o.v })) : [], before: snapshot(), on: false }; }
   }, { capture: true });
   el.addEventListener('pointermove', e => {
     if (!wall || !move) return; stop(e); if (e.pointerId !== move.id) return; if (!move.on && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6) return; const at = host.at(e); if (!at) return;
-    if (!move.on) { move.on = true; stopCheck(); sel = move.h; draw(); } Object.assign(move.h, fits(move.h, at[0] + move.du, at[1] + move.dv)); move.bad = !!crowded(move.h, move.h); host.slide(p.src.indexOf(move.h), move.h); say(move.bad ? 'Too close to another hold' : `${Math.round(move.h.v * 100)} cm up`, move.bad);
+    if (!move.on) { move.on = true; stopCheck(); sel = move.h; draw(); } Object.assign(move.h, fits(move.h, at[0] + move.du, at[1] + move.dv)); for (const r of move.riders) Object.assign(r.o, fits(r.o, r.u + move.h.u - move.from.u, r.v + move.h.v - move.from.v)); /* what is bolted to a volume goes with it */ move.bad = !!crowded(move.h, move.h); if (p.volumes) draw(); else host.slide(p.src.indexOf(move.h), move.h); say(move.bad ? 'Too close to another hold' : `${Math.round(move.h.v * 100)} cm up`, move.bad);
   }, { capture: true });
+  function put(at) {
+    const h = { type, u: 0, v: 0, size: type === 'foot' ? 1 : SIZES[size], ...(type !== 'foot' && tilt ? { tilt } : {}) }, [a, b] = sit(h); Object.assign(h, fits(h, at[0] - a, at[1] - b)); const most = full(wall, type); if (most) return say(`That is the most ${most} a wall can have.`, true); if (crowded(h, h)) return say('Too close to another hold', true);
+    const before = snapshot(); wall.holds.push(h); changed(before);
+  }
   const lift = e => {
     if (!wall) return; fingers.delete(e.pointerId); if (move) { stop(e); if (e.pointerId !== move.id) return; const m = move; move = null;
-      if (m.on) { if (m.bad || e.type === 'pointercancel') { Object.assign(m.h, m.from); draw(); sync(); say(m.bad ? 'Too close to another hold, so it went back.' : hint(), m.bad); } else changed(m.before); }
+      if (m.on) { if (m.bad || e.type === 'pointercancel') { Object.assign(m.h, m.from); for (const r of m.riders) Object.assign(r.o, { u: r.u, v: r.v }); draw(); sync(); say(m.bad ? 'Too close to another hold, so it went back.' : hint(), m.bad); } else changed(m.before); }
+      else if (e.type !== 'pointercancel' && isVolume(m.h) && type !== 'volume' && sel !== m.h) { const at = tap.at; tap = null; if (sel) { sel = null; draw(); sync(); return say(hint()); } return put(at); } // a tap on a volume puts a hold on it, unless Volume is the chosen type
       else if (e.type !== 'pointercancel') { sel = sel === m.h ? null : m.h; draw(); sync(); say(hint()); } tap = null; return; }
     if (e.type === 'pointercancel' || !tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) { tap = null; return; } const at = tap.at; tap = null;
     if (sel) { sel = null; draw(); sync(); return say(hint()); } if (!at || Math.abs(at[0]) > MAX.side + 0.1 || at[1] < 0.02 || at[1] > MAX.high + 0.1) return;
-    const h = { type, u: 0, v: 0, size: type === 'foot' ? 1 : SIZES[size], ...(type !== 'foot' && tilt ? { tilt } : {}) }, [a, b] = sit(h); Object.assign(h, fits(h, at[0] - a, at[1] - b)); if (isFoot(h) ? feet(wall).length >= MAX.feet : hands(wall).length >= MAX.hands) return say(`That is the most ${isFoot(h) ? 'footholds' : 'hand holds'} a wall can have.`, true); if (crowded(h, h)) return say('Too close to another hold', true);
-    const before = snapshot(); wall.holds.push(h); changed(before);
+    put(at);
   };
   el.addEventListener('pointerup', lift, { capture: true }); el.addEventListener('pointercancel', lift, { capture: true });
 
   // ---------- the panel ----------
   const edit = f => { const before = snapshot(); f(); changed(before); };
-  $('#types').onclick = e => { const t = e.target.dataset.t; if (!t) return; if (!sel) { type = t; sync(); return say(hint()); } if (isFoot({ type: t }) !== isFoot(sel) && (t === 'foot' ? feet(wall).length >= MAX.feet : hands(wall).length >= MAX.hands)) return say('This wall already has the most of those it can have.', true); edit(() => { sel.type = t; if (t === 'foot') { sel.size = 1; delete sel.tilt; } }); };
+  $('#types').onclick = e => { const t = e.target.dataset.t; if (!t) return; if (!sel) { type = t; sync(); return say(hint()); } if (t === sel.type) return; { const w = { holds: wall.holds.filter(h => h !== sel) }, most = full(w, t); if (most) return say(`That is the most ${most} a wall can have.`, true); } edit(() => { sel.type = t; if (t === 'foot') { sel.size = 1; delete sel.tilt; } }); };
   $('#sizes').onclick = e => { const z = e.target.dataset.z; if (!z) return; if (sel) edit(() => sel.size = SIZES[z]); else { size = z; sync(); } };
   let lean = null; $('#btilt').oninput = e => { const v = +e.target.value; $('#btiltsay').textContent = leans(v); if (!sel) { tilt = v; return; } if (!lean) { lean = snapshot(); stopCheck(); } if (v) sel.tilt = v; else delete sel.tilt; draw(); }; $('#btilt').onchange = () => { const b = lean; lean = null; if (b) changed(b, `Tilted: pull on it ${sel?.tilt ? `toward the lower ${sel.tilt > 0 ? 'left' : 'right'}` : 'straight down'}.`); };
   $('#way').onclick = e => { const w = e.target.dataset.w; if (!w || w === (wall.way ?? 'up')) return; edit(() => { if (w === 'up') delete wall.way; else wall.way = w; }); host.look(0); if (!missing(wall)) say(w === 'up' ? 'Starts on the two lowest hand holds and finishes on the highest.' : `Starts on the two hand holds furthest ${w === 'right' ? 'left' : 'right'} and finishes on the one furthest ${w}.`); };

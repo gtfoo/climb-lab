@@ -44,6 +44,10 @@ export function holdMesh(type, colour, seed = 1, size = 1) {
   const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type === 'pocket') bolt.position.set(0.052, -0.022, s[2] * 0.72); if (type !== 'foot') o.add(bolt); o.scale.setScalar(size); return o;
 }
 
+export function volumeMesh([W, H, D], tilt = 0) { // a plywood pyramid, painted with grip
+  const q = [[-W, -H, 0], [W, -H, 0], [W, H, 0], [-W, H, 0]], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap((a, i) => [...a, ...q[(i + 1) % 4], 0, 0, D]), 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, detail(new THREE.MeshStandardMaterial({ color: '#77736c', roughness: 0.95 }), 'n3(vRest*700.)*.8+n3(vRest*250.)*.5', 0.0006, 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.84,.8),.18*n3(vRest*9.));')); m.castShadow = m.receiveShadow = true; m.rotation.z = -tilt * Math.PI / 180; return m;
+}
 export function buildGym(renderer, scene) {
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.34; scene.background = new THREE.Color('#b9b6ae'); scene.fog = new THREE.Fog('#b9b6ae', 17, 42);
   const sun = new THREE.DirectionalLight('#fff0d8', 3.3); sun.position.set(-2.6, 5.6, 5.2); sun.target.position.set(0, 1.3, 0.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.8, right: 2.8, top: 3, bottom: -2.6, near: 1, far: 13 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 5; scene.add(sun, sun.target);

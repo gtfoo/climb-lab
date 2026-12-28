@@ -54,6 +54,14 @@ My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, t
 
 `src/photo.js` (the screen) and `src/spot.js` (the image maths). You mark four corners of a flat section (the crux, say; it can be anywhere up the wall) and its height; the picture is straightened, holds matching a tapped colour are found, and the builder opens with the photo behind them. It runs in the browser and the photo is never sent anywhere. Hold types and tilt are guesses from outlines. `node tools/drag.mjs photo` photographs one of the game's own walls from an angle and rebuilds it.
 
+### Tilt and volumes
+
+Any hand hold can carry a `tilt` in degrees; `turned` in `src/solve.js` turns its pull, the hand and its shape together. Volumes (`src/volumes.js`) are raised pyramids. Their faces are added to the wall as extra places (`type: 'face'`) that hold by friction alone, holds on them are lifted and turned to match, and the climber's knees, hips and elbows are kept out of them. `node tools/drag.mjs volume` tries them in the browser.
+
+### Tired arms
+
+A lesson with `hang` makes the climber hold still for that many seconds first. `lasts` and `left` in `src/judge.js` turn elbow effort into endurance with Rohmert's curve.
+
 ### The physics text
 
 "Show the physics" under Check it is written by `src/physics.js` from the attempts `climbWall` makes.

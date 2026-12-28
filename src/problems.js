@@ -103,15 +103,16 @@ PROBLEMS.push(
 // What the menus show, easiest first. The number in PROBLEMS never changes.
 const GRADES = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', '5c', '6a', '6b+', '7a'];
 export const LESSONS = PROBLEMS.filter(p => !p.climb).sort((a, b) => a.order - b.order), CLIMBS = PROBLEMS.filter(p => p.climb).sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
-export const holdName = h => !h ? 'nothing' : h.id === 'top' ? h.end ? 'the finish' : 'the top' : h.type === 'foot' ? 'hold ' + h.id.slice(1) : 'hold ' + h.id.toUpperCase();
+export const forHands = h => h.type !== 'foot' && h.type !== 'face'; // the holds a route is made of; the faces of volumes are extras
+export const holdName = h => !h ? 'nothing' : h.type === 'face' ? `the ${h.side} face of volume ${h.volume}` : h.id === 'top' ? h.end ? 'the finish' : 'the top' : h.type === 'foot' ? 'hold ' + h.id.slice(1) : 'hold ' + h.id.toUpperCase();
 // The moves a climber would think of next, best first. Upward: the lowest free hold above both hands, with the lower hand.
 // Sideways (way: 'right' or 'left'): the holds are taken in order. The leading hand goes on, then the other hand follows to the hold behind it.
 export function nextMoves(p, on) {
   if (p.way) {
-    const line = p.holds.filter(h => h.type !== 'foot').map(h => h.id), at = L => line.indexOf(on[L]), lead = p.way === 'right' ? 'RH' : 'LH', trail = lead === 'RH' ? 'LH' : 'RH', far = Math.max(at(lead), at(trail)), go = L => ({ limb: L, to: line[Math.min(far + 1, line.length - 1)] });
+    const line = p.holds.filter(forHands).map(h => h.id), at = L => line.indexOf(on[L]), lead = p.way === 'right' ? 'RH' : 'LH', trail = lead === 'RH' ? 'LH' : 'RH', far = Math.max(at(lead), at(trail)), go = L => ({ limb: L, to: line[Math.min(far + 1, line.length - 1)] });
     return at(lead) - at(trail) > 1 ? [{ limb: trail, to: line[at(lead) - 1] }, go(lead)] : [go(lead), go(trail)];
   }
-  const H = id => p.holds.find(h => h.id === id), v = L => H(on[L])?.v ?? 0, hi = Math.max(v('LH'), v('RH')), to = p.holds.filter(h => h.type !== 'foot' && h.id !== on.LH && h.id !== on.RH && h.v > hi).sort((a, b) => a.v - b.v)[0]?.id ?? 'top', limb = v('LH') <= v('RH') ? 'LH' : 'RH';
+  const H = id => p.holds.find(h => h.id === id), v = L => H(on[L])?.v ?? 0, hi = Math.max(v('LH'), v('RH')), to = p.holds.filter(h => forHands(h) && h.id !== on.LH && h.id !== on.RH && h.v > hi).sort((a, b) => a.v - b.v)[0]?.id ?? 'top', limb = v('LH') <= v('RH') ? 'LH' : 'RH';
   return [{ limb, to }, { limb: limb === 'LH' ? 'RH' : 'LH', to }];
 }
 export const nextMove = (p, on, limb) => { const m = nextMoves(p, on); return limb ? m.find(x => x.limb === limb) ?? m[0] : m[0]; };
