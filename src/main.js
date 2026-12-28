@@ -151,7 +151,7 @@ function sync() {
   for (const [id, k] of [['turn', 'turn'], ['flag', 'flag']]) document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state[k])); $('#flagset').disabled = both;
   $('#toeset legend').textContent = sel === 'LF' ? 'Left toes' : 'Right toes'; document.querySelectorAll('#toe button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (state.toes?.[sel] ?? 'auto')));
   document.querySelectorAll('#hand button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.move.limb));
-  const hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0)), list = problem.holds.filter(h => (h.type !== 'foot' || h.id === state.move.to) && h.id !== state.on[state.move.limb] && (h.id !== state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] || fitsTwo(h)) && (problem.way ? Math.min(...['LH', 'RH'].map(L => Math.abs(h.u - (holdOf(state.on[L])?.u ?? 9)))) < 1 : Math.abs(h.v - hi) < 1.25)).sort((a, b) => problem.way ? a.u - b.u : a.v - b.v); if (!list.some(h => h.id === state.move.to)) state.move = nextMove(problem, state.on, state.move.limb);
+  const hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0)), list = problem.holds.filter(h => (h.type !== 'foot' || h.id === state.move.to) && h.id !== state.on[state.move.limb] && (h.id !== state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] || fitsTwo(h)) && (state.move.own && h.id === state.move.to /* dragged there, however far */ || (problem.way ? Math.min(...['LH', 'RH'].map(L => Math.abs(h.u - (holdOf(state.on[L])?.u ?? 9)))) < 1 : Math.abs(h.v - hi) < 1.25))).sort((a, b) => problem.way ? a.u - b.u : a.v - b.v); if (!list.some(h => h.id === state.move.to)) state.move = nextMove(problem, state.on, state.move.limb);
   $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase()}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to; for (const l of labels) { const t = l.id === state.move.to; if (!l.foot) { l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : l.tag; l.s.className = t ? 'tgt' : l.id === 'top' ? 'end' : ''; } }
   if (innerWidth <= 900 && $('#panel').offsetHeight !== panelH) size();
   for (const [id, r] of Object.entries(rings)) { r.visible = true; r.material.color.set(state.on[sel] === id ? '#ffffff' : '#17191c'); } dirty = true;
@@ -161,7 +161,7 @@ function attach(L, id, st = state) { const other = (L[0] === 'L' ? 'R' : 'L') + 
 const TOES = ['auto', 'in', 'wall', 'out'], TOE_SAY = { auto: 'turns by itself', in: 'toes in', wall: 'toes at the wall', out: 'toes out' };
 function toe(L, v) { change(() => { state.toes = { ...state.toes, [L]: v === 'auto' ? undefined : v }; }); toast(`${NAME[L].replace(/^./, c => c.toUpperCase())}: ${TOE_SAY[v]}`); }
 $('#toe').onclick = e => e.target.dataset.v && toe(sel, e.target.dataset.v);
-function aim(m) { if (busy || off) return; state.move = { ...state.move, ...m }; $('#result').hidden = true; sync(); if (cur.set.phase === 'reach') settle(500); }
+function aim(m) { if (busy || off) return; state.move = { ...state.move, own: false, ...m }; $('#result').hidden = true; sync(); if (cur.set.phase === 'reach') settle(500); }
 $('#hand').onclick = e => e.target.dataset.v && aim(problem.way ? nextMove(problem, state.on, e.target.dataset.v) : { limb: e.target.dataset.v }); $('#to').onchange = e => aim({ to: e.target.value });
 // Putting a foot where the other one stands: the other foot hangs free, or the two trade places, or the free leg crosses. swaps lists them in that order.
 const SWAPS = ['free', 'trade', 'back', 'inside'], taken = (L, id, st = state) => L[1] === 'F' && st.on[L === 'LF' ? 'RF' : 'LF'] === id;
@@ -232,7 +232,7 @@ async function release(e, cancelled) {
   if (cancelled || d.moved < 0.02) { state = d.from; sync(); return settle(260); } // a tap, or the system took the touch away: nothing changes
   if (k === 'hips') { for (const [i, id] of ['nu', 'nv', 'nn'].entries()) $('#' + id).value = state.nudge[i] * 100; }
   else if (d.hold && d.hold === d.from.on[k]) { sync(); return settle(260); }
-  else if (k[1] === 'H' && d.hold) { state.nudge = [0, 0, 0]; zero(); state.move = { limb: k, to: d.hold }; sync(); return go(cur.x); } // the same move as the button, made by hand
+  else if (k[1] === 'H' && d.hold) { state.nudge = [0, 0, 0]; zero(); state.move = { limb: k, to: d.hold, own: true }; sync(); return go(cur.x); } // the same move as the button, made by hand
   else {
     if (k[1] === 'F' && !d.hold && d.v) { const st = { ...structuredClone(d.from), drag: { limb: k, at: d.uv } }, set = makeSetup(problem, st, 'start'), r = await ask(st, 'start', { from: cur.x, starts: 1 }, d.home); if (my !== seq) return; const s = solved(r.x, set); s.v = judge(s); if (!s.v.ok) { state.on[k] = null; state.flagAt = d.uv; sync(); start = s; return comeOff(s, my, true); } }
     if (d.hold && taken(k, d.hold)) { const how = await bestSwap(k, d.hold, state, cur.x, d.swap ?? 0); if (my !== seq) return; swap(k, d.hold, how, state); }
@@ -309,25 +309,27 @@ const autoMode = () => keep_.get('mode') ?? (innerWidth <= 900 ? 'drag' : 'both'
 $('#mode').onchange = e => { keep_.set('mode', e.target.value); setMode(e.target.value); };
 
 // ---------- tutorial: play the first wall, one action at a time ----------
-let lesson = null; const drags = () => mode !== 'buttons';
+const FIRST = PROBLEMS.indexOf(LESSONS[0]); let lesson = null; const drags = () => mode !== 'buttons';
 const STEPS = [
   { say: () => 'Drag the wall to look around the climber.', begin: l => l.from = camera.position.toArray(), done: l => Math.hypot(...sub(camera.position.toArray(), l.from)) > 0.35 },
   { say: () => 'Arrows show how hard each hold pushes or pulls on you. Red is close to its limit. The black and white ball is your centre of gravity.', next: true },
   { show: 'hips', say: () => drags() ? 'Drag the dashed ring a little to shift your weight, and watch the loads change.' : 'Press Left in or Right in to turn your hips, and watch the loads change.', done: () => state.nudge.some(v => Math.abs(v) > 0.02) || state.turn !== 'square' },
-  { show: 'LF', begin: () => { if (state.turn !== 'square') change(() => state.turn = 'square'); }, say: () => state.on.LF ? drags() ? 'Your left foot is too low to reach from. Drag it across, behind your right leg, and let go on bare wall.' : 'Your left foot is too low to reach from. Press Take off, then Behind.' : drags() ? 'Good, it is off. Now drag that foot further right, past your right leg.' : 'Good, it is off. Now press Behind to cross it.', done: () => last?.ok || (!state.on.LF && state.flag !== 'side') || (state.on.LF === 'f1' && !state.on.RF) },
-  { show: 'LH', say: () => drags() ? 'Now drag your left hand up to the hold marked Reach here, and let go.' : 'Now press Make the move.', done: () => last?.ok },
-  { say: () => 'You did it. Getting your weight across is what stopped you swinging open. Any hand or foot can move, and you can choose a taller wall from the list.', next: true, end: true },
+  { show: 'RH', begin: () => { if (state.turn !== 'square') change(() => state.turn = 'square'); }, say: () => drags() ? 'Now try the climb. Drag your right hand up to the hold marked Reach here, and let go. You will come up short, and that is the lesson.' : 'Now try the climb: press Make the move. You will come up short, and that is the lesson.', done: () => last && (last.ok || $('#result').hidden === false) },
+  { show: 'LF', begin: () => { $('#result').hidden = true; }, /* on a phone the card would cover the feet */ say: () => drags() ? 'Too far. Your feet are low, so step up. Drag your left foot to hold 3.' : 'Too far. Your feet are low, so step up. Press Left foot, then tap hold 3 on the wall.', done: () => last?.ok || state.on.LF === 'f3' },
+  { show: 'RF', say: () => drags() ? 'Good. Now drag your right foot to hold 4.' : 'Good. Now press Right foot, then tap hold 4.', done: () => last?.ok || state.on.RF === 'f4' },
+  { show: 'RH', say: () => drags() ? 'You are much higher now. Drag your right hand to the top hold again.' : 'You are much higher now. Press Make the move again.', done: () => last?.ok },
+  { say: () => 'You did it. High feet give you reach. Next, try more short lessons like this one, or go straight to the climbs.', next: true, end: true },
 ];
 function coach() {
   const s = lesson && STEPS[lesson.i]; $('#coach').hidden = !s; document.documentElement.classList.toggle('coaching', !!s); for (const k of HANDLES) dots[k].classList.toggle('show', !!s && s.show === k); if (!s) { size(); return; }
   const fell = !$('#result').hidden && failed; const t = fell ? $('#why').hidden ? 'Read what went wrong, then press ' + $('#again').textContent + ' and have another go.' : 'You came off. That is how you learn here: press Why? to see what went wrong.' : s.say();
-  if ($('#coach p').textContent !== t) { $('#coach p').textContent = t; size(); } $('#next').hidden = !s.next; $('#next').textContent = s.end ? 'Start climbing' : 'Next'; $('#skip').hidden = !!s.end;
+  if ($('#coach p').textContent !== t) { $('#coach p').textContent = t; size(); } $('#next').hidden = !s.next; $('#next').textContent = s.end ? 'More lessons' : 'Next'; $('#skip').hidden = !!s.end; $('#toclimbs').hidden = !s.end;
 }
 function teach(i) { if (i >= STEPS.length) return endLesson(); lesson.i = i; STEPS[i].begin?.(lesson); coach(); }
 function endLesson() { lesson = null; keep_.set('taught', '1'); coach(); }
-async function startLesson() { if (busy) return; lesson = null; await open(0); lesson = { i: 0 }; teach(0); }
-setInterval(() => { if (!lesson) return; if (problem !== PROBLEMS[0]) return endLesson(); if (!drag && !busy && !off && STEPS[lesson.i].done?.(lesson)) teach(lesson.i + 1); else coach(); }, 200);
-$('#help').onclick = startLesson; $('#next').onclick = () => lesson && teach(lesson.i + 1); $('#skip').onclick = endLesson;
+async function startLesson() { if (busy) return; lesson = null; last = null; await open(FIRST); lesson = { i: 0 }; teach(0); }
+setInterval(() => { if (!lesson) return; if (problem !== LESSONS[0]) return endLesson(); if (!drag && !busy && !off && STEPS[lesson.i].done?.(lesson)) teach(lesson.i + 1); else coach(); }, 200);
+$('#help').onclick = startLesson; $('#next').onclick = () => { if (!lesson || busy) return; const end = STEPS[lesson.i].end; teach(lesson.i + 1); if (end) open(PROBLEMS.indexOf(LESSONS[1])); }; $('#toclimbs').onclick = () => { if (busy) return; endLesson(); open(PROBLEMS.indexOf(CLIMBS[0])); }; $('#skip').onclick = endLesson;
 
 // ---------- the camera climbs with you ----------
 function track(k) { // slides the view with the climber, keeping whatever angle the player has turned it to
@@ -363,5 +365,5 @@ function frame0() {
 export const lab = window.lab = { PROBLEMS, walls, build, wall: gym.wall, get problem() { return problem; }, scene, frame0, sunk: () => sunk(cur.o), get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return climber; }, poseBody, get cur() { return cur; }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
 if (lab.shot) { quality = 1; gym.sun.shadow.mapSize.set(1024, 1024); finish.rt.samples = 0; $('#load').remove(); }
 controls.target.set(0, 1.32, 0.35); camera.position.set(1.45, 1.9, 4.7); controls.update(); size();
-try { climber = await loadClimber(); scene.add(climber.object); worker.postMessage({ m: climber.m }); setMode(autoMode()); const sent = fromHash(); await open(sent ? playable(sent) : 0); if (!sent && !lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }
+try { climber = await loadClimber(); scene.add(climber.object); worker.postMessage({ m: climber.m }); setMode(autoMode()); const sent = fromHash(); await open(sent ? playable(sent) : Math.max(0, PROBLEMS.indexOf(LESSONS.find(p => !doneList().includes(p.id)) ?? LESSONS[0]))); /* the first lesson you haven't done */ if (!sent && !lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }
 catch (e) { console.error(e); $('#load p').textContent = 'The climber did not load. Reload the page to try again.'; }
