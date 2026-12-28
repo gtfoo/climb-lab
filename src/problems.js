@@ -63,7 +63,7 @@ PROBLEMS.push(
     holds: [ { id: 'a', type: 'jug', u: -0.18, v: 1.62 }, { id: 'b', type: 'jug', u: 0.20, v: 1.70 }, { id: 'f1', type: 'foot', u: -0.24, v: 0.30 }, { id: 'f2', type: 'foot', u: 0.24, v: 0.34 }, { id: 'f3', type: 'foot', u: -0.28, v: 1.00 }, { id: 'f4', type: 'foot', u: 0.30, v: 1.10 }, { id: 'top', type: 'jug', u: 0.22, v: 2.80 } ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } },
   { id: 'long-arms', order: 2, name: 'Hang on straight arms', angle: 30, colour: '#d2553f', hang: 50, move: { limb: 'RH', to: 'top' }, sel: 'LF', eye: 1.5,
-    goal: 'You need 50 seconds here to work out the move before you reach for the top. Make your arms last.',
+    goal: 'When you reach for the top, you first hang here for 50 seconds, as if working out the move. Your arms start bent, and bent arms burn out before that. Press Straight under Arms, then reach.',
     learn: 'Rest on straight arms, so your bones hold you and not your muscles. Then stand up with your legs to reach.',
     hints: ['Look at the time under Arms. It shows how long your elbows can hold this position.', 'A bent elbow works about twice as hard as a straight one, on the very same holds.', 'Choose Straight under Arms, with your hips square, then reach.'],
     holds: [ { id: 'a', type: 'jug', u: -0.18, v: 1.80 }, { id: 'b', type: 'jug', u: 0.20, v: 1.80 }, { id: 'f1', type: 'foot', u: -0.25, v: 0.55 }, { id: 'f2', type: 'foot', u: 0.25, v: 0.60 }, { id: 'top', type: 'jug', u: 0.10, v: 2.65 } ],

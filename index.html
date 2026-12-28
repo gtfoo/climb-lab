@@ -16,7 +16,8 @@
   <div id="top"><div class="seg" id="kind" role="group" aria-label="Mode"><button data-kind="lesson">Learn</button><button data-kind="climb">Climb</button><button data-kind="mine">Build</button></div><button id="fbopen" class="quiet" hidden>Feedback</button></div>
   <div id="bar"><select id="pick" aria-label="Choose a wall"></select><select id="mode" aria-label="How you control the climber"><option value="drag">Drag only</option><option value="buttons">Buttons only</option><option value="both">Drag + buttons</option></select><button id="help" class="quiet"><span>How to play</span><b>Help</b></button></div>
   <div id="mine" hidden><button id="edit" class="quiet">Edit wall</button><button id="share" class="quiet">Copy link</button><button id="snap" class="quiet">From a photo</button></div>
-  <h1 id="title"></h1><p id="meta"></p><p id="goal"></p><p id="tip">Drag a hand, a foot or the hips. Drag the wall to look around.</p>
+  <h1 id="title"></h1><p id="meta"></p>
+  <div id="energy" hidden><div class="seg" id="limit" role="group" aria-label="Energy"><button data-v="">Unlimited energy</button><button data-v="1">Limited energy</button></div><div id="tank" hidden><span>Left arm</span><span class="bar" data-a="L"><i></i></span><span>Right arm</span><span class="bar" data-a="R"><i></i></span></div></div><p id="goal"></p><p id="tip">Drag a hand, a foot or the hips. Drag the wall to look around.</p>
   <div id="coach" role="status" aria-live="polite" hidden><p></p><div><button id="next" class="go">Next</button><button id="toclimbs" class="quiet" hidden>Go to the climbs</button><button id="skip">Skip tutorial</button></div></div>
 </header>
 <section id="build" aria-label="Wall builder" hidden>
@@ -37,6 +38,7 @@
   <fieldset id="toeset"><legend>Toes</legend><div class="seg" id="toe"><button data-v="auto">Auto</button><button data-v="in">In</button><button data-v="wall">At wall</button><button data-v="out">Out</button></div></fieldset>
   <fieldset id="armset" hidden><legend>Arms</legend><div class="seg" id="arms"><button data-v="straight">Straight</button><button data-v="bent">Bent</button></div><p id="armsay"></p></fieldset>
   <fieldset><legend>Hips</legend><div class="seg" id="turn"><button data-v="left">Left in</button><button data-v="square">Square</button><button data-v="right">Right in</button></div></fieldset>
+  <fieldset id="shake" hidden><legend>Rest</legend><div class="seg"><button data-v="LH">Shake out left</button><button data-v="RH">Shake out right</button></div></fieldset>
   <fieldset id="flagset"><legend>Free leg</legend><div class="seg" id="flag"><button data-v="side">To the side</button><button data-v="back">Behind</button><button data-v="inside">In front</button></div></fieldset>
   <details id="shift"><summary>Shift your weight with sliders</summary><div class="sl"><label>Left / right<input type="range" id="nu" min="-45" max="45" value="0"></label><label>Down / up<input type="range" id="nv" min="-45" max="45" value="0"></label><label>In / out<input type="range" id="nn" min="-35" max="35" value="0"></label></div></details>
   <div class="acts"><fieldset id="reach"><legend>Reach with</legend><div class="aim"><div class="seg" id="hand"><button data-v="LH">Left hand</button><button data-v="RH">Right hand</button></div><select id="to" aria-label="Hold to reach for"></select></div></fieldset><button id="keep" class="quiet">Keep to compare</button><button id="go" class="go">Make the move</button></div>
@@ -51,7 +53,7 @@
   <div class="tog"><label><input type="checkbox" id="tf" checked> Forces</label><label><input type="checkbox" id="tc" checked> Centre of gravity</label></div>
   <p class="note" id="note">Estimated from an average 1.75 m body: the least gripping that keeps you still. Shares can pass 100% in total, because some of the force pushes sideways. Trust comparisons more than single numbers.</p>
 </aside>
-<section id="result" role="status" aria-live="polite" hidden><h2></h2><p></p><div><button id="onward" class="go" hidden>Next lesson</button><button id="why" class="go">Why?</button><button id="again" class="quiet">Try again</button><button id="hint" class="quiet">Give me a hint</button><button id="restart" class="quiet">Start from the ground</button></div></section>
+<section id="result" role="status" aria-live="polite" hidden><h2></h2><p></p><dl id="score" hidden></dl><div><button id="onward" class="go" hidden>Next lesson</button><button id="why" class="go">Why?</button><button id="again" class="quiet">Try again</button><button id="hint" class="quiet">Give me a hint</button><button id="restart" class="quiet">Start from the ground</button></div></section>
 </div>
 
 <p id="credit">Climber: MakeHuman (CC0). Muscle figure: adapted from <a href="https://lifesciencedb.jp/bp3d/" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, CC BY-SA 2.1 Japan, via <a href="https://www.z-anatomy.com/" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0.</p>

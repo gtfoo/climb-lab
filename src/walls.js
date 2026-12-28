@@ -15,14 +15,14 @@ export function tidy(d) { // anything -> a wall that is safe to use, or null
   const w = { id: /^w[a-z0-9]{4,20}$/.test(d.id) ? d.id : newId(), name: String(d.name ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, MAX.name) || 'My wall', angle: Number.isFinite(d.angle) ? Math.round(within(d.angle, 0, MAX.angle)) : 8, holds };
   if (/^#[0-9a-f]{6}$/.test(d.colour)) w.colour = d.colour;
   if (d.way === 'right' || d.way === 'left') w.way = d.way; // which way it travels; none means up
-  if (/^(V\d|5c|6a|6b\+|7a)$/.test(d.grade)) w.grade = d.grade; return w;
+  if (/^(V\d|5c|6a|6b\+|7a)$/.test(d.grade)) w.grade = d.grade; if (d.par > 0 && d.par < 1e5) w.par = +d.par; if (d.tank > 0 && d.tank < 1e4) w.tank = +d.tank; return w;
 }
 // The start and finish follow from the holds, so nobody has to mark them. Upward: the two lowest hand holds, then the highest. Sideways: the first two, then the last.
 // Feet start on the two lowest footholds; sideways, on the two lowest ones under the start.
 export function toProblem(w) {
   const up = (a, b) => a.v - b.v || a.u - b.u, pair = l => { const [a, b, ...r] = l; return a && b && b.u < a.u ? [b, a, ...r] : l; }, along = (a, b) => (a.u - b.u) * (w.way === 'left' ? -1 : 1) || a.v - b.v, H = w.way ? hands(w).sort(along) : pair(hands(w).sort(up)), mid = ((H[0]?.u ?? 0) + (H[1]?.u ?? 0)) / 2,
     under = l => { const s = l.filter(h => Math.abs(h.u - mid) < 0.75).sort(up).slice(0, 2).sort(along); return s.length < 2 ? l : [...s, ...l.filter(h => !s.includes(h))]; }, F = w.way ? under(feet(w).sort(along)) : pair(feet(w).sort(up)), row = h => [h.type, h.u, h.v, h.size, h.tilt];
-  const p = climb(w.id, w.name, w.grade ?? '', w.angle, w.colour ?? COLOURS[[...w.id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLOURS.length], '', H.map(row), F.map(h => [h.u, h.v]), { mine: true, ...(w.way ? { way: w.way } : {}), height: Math.max(1.8, ...H.map(h => h.v)) });
+  const p = climb(w.id, w.name, w.grade ?? '', w.angle, w.colour ?? COLOURS[[...w.id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLOURS.length], '', H.map(row), F.map(h => [h.u, h.v]), { mine: true, ...(w.par ? { par: w.par } : {}), ...(w.tank ? { tank: w.tank } : {}), ...(w.way ? { way: w.way } : {}), height: Math.max(1.8, ...H.map(h => h.v)) });
   p.rope = !w.way && p.height > 4.6; p.goal = p.rope ? 'Your own wall, on a rope.' : 'Your own wall.'; p.src = [...H, ...F]; const vols = volumes(w); if (vols.length) { p.volumes = vols.map(({ u, v, size, tilt }) => ({ u, v, size, tilt })); vols.forEach((o, i) => { for (const f of faces(o, i)) { p.holds.push(f); p.src.push(o); } });
     if (F.length < 2) { const spots = [...p.holds.filter(h => h.type === 'foot'), ...p.holds.filter(h => h.type === 'face' && h.up > 0.3).sort(up)].slice(0, 2).sort((a, b) => a.u - b.u); if (spots.length === 2) Object.assign(p.start.on, { LF: spots[0].id, RF: spots[1].id }); } } return p; // src[i] is the wall's own record of p.holds[i]
 }

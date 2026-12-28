@@ -62,6 +62,12 @@ Any hand hold can carry a `tilt` in degrees; `turned` in `src/solve.js` turns it
 
 `solve` in `src/solve.js` takes many short looks from scattered guesses, then refines the best ones, first against a wall that gives a little and then against a hard one. Knees, thighs, hips and elbows can't enter the wall or a volume. Every built-in route has to pass this full search from two different starts (`tools/climb.mjs`), and every lesson has to fail the wrong way and work the right way (`test/lessons.test.js`).
 
+### Strength used, and limited energy
+
+`src/strength.js` adds up how hard each grip, elbow and shoulder works, squared, times seconds. Every lesson and climb ends with your total, your best and the model climber's. The seconds are fixed per move and per foot or hip change, so thinking is free. In Climb, players can switch on limited energy: each arm has a tank that drains in real time and refills when that arm rests. A tank holds one and a half times what the model climber's way takes at 5 seconds a move.
+
+After changing a built-in wall or the physics, run `node tools/par.mjs` to redo the model climber's numbers in `src/par.js`. A test fails if a wall changed and they weren't redone.
+
 ### Tired arms
 
 A lesson with `hang` makes the climber hold still for that many seconds first. `lasts` and `left` in `src/judge.js` turn elbow effort into endurance with Rohmert's curve.

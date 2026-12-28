@@ -2,6 +2,7 @@
 import { dot, len, sub, cross, norm } from './vec.js';
 import { usage, clashes } from './solve.js';
 import { LEG, bodyAngles, over } from './body.js';
+import { strains } from './strength.js';
 export const NAME = { LH: 'left hand', RH: 'right hand', LF: 'left foot', RF: 'right foot' };
 export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, shoulder: 0.15, body: 8, leg: 10, clash: 0.035, wall: 0.015 };
 // How long a steady pull lasts, from the share of full strength it takes: Rohmert's endurance curve, in seconds. Below about 15% it can go on more or less for ever.
@@ -31,5 +32,5 @@ export function judge(sol) {
   else if (r.arm > LIMIT.elbow) { r.why = 'arm'; r.limb = len(o.torque.elL) > len(o.torque.elR) ? 'LH' : 'RH'; }
   else if (Math.max(len(o.torque.shL), len(o.torque.shR)) > LIMIT.shoulder) { r.why = 'shoulder'; r.limb = len(o.torque.shL) > len(o.torque.shR) ? 'LH' : 'RH'; }
   else { r.ok = true; r.why = 'ok'; }
-  r.mover = mover; return r;
+  r.mover = mover; r.strains = strains(o, u); r.strain = r.strains.L + r.strains.R; return r;
 }
