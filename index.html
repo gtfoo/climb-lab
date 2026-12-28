@@ -13,6 +13,7 @@
 <p id="live" role="status" hidden></p>
 <div id="left">
 <header>
+  <div class="seg" id="kind" role="group" aria-label="What to climb"><button data-kind="lesson">Lessons</button><button data-kind="climb">Climbs</button></div>
   <div id="bar"><select id="pick" aria-label="Choose a wall"></select><select id="mode" aria-label="How you control the climber"><option value="drag">Drag only</option><option value="buttons">Buttons only</option><option value="both">Drag + buttons</option></select><button id="help" class="quiet"><span>How to play</span><b>Help</b></button></div>
   <h1 id="title"></h1><p id="meta"></p><p id="goal"></p><p id="tip">Drag a hand, a foot or the hips. Drag the wall to look around.</p>
   <div id="coach" role="status" aria-live="polite" hidden><p></p><div><button id="next" class="go">Next</button><button id="skip">Skip tutorial</button></div></div>
@@ -35,7 +36,7 @@
   <div class="tog"><label><input type="checkbox" id="tf" checked> Forces</label><label><input type="checkbox" id="tc" checked> Centre of gravity</label></div>
   <p class="note" id="note">Estimated from an average 1.75 m body: the least gripping that keeps you still. Shares can pass 100% in total, because some of the force pushes sideways. Trust comparisons more than single numbers.</p>
 </aside>
-<section id="result" role="status" aria-live="polite" hidden><h2></h2><p></p><div><button id="why" class="go">Why?</button><button id="again" class="quiet">Try again</button><button id="hint" class="quiet">Give me a hint</button><button id="restart" class="quiet">Start from the ground</button></div></section>
+<section id="result" role="status" aria-live="polite" hidden><h2></h2><p></p><div><button id="onward" class="go" hidden>Next lesson</button><button id="why" class="go">Why?</button><button id="again" class="quiet">Try again</button><button id="hint" class="quiet">Give me a hint</button><button id="restart" class="quiet">Start from the ground</button></div></section>
 </div>
 
 <p id="credit">Climber: MakeHuman (CC0). Muscle figure: adapted from <a href="https://lifesciencedb.jp/bp3d/" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, CC BY-SA 2.1 Japan, via <a href="https://www.z-anatomy.com/" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0.</p>

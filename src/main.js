@@ -5,10 +5,10 @@ import { Finish } from './finish.js';
 import { buildGym, holdMesh } from './gym.js';
 import { loadClimber, loadMuscles } from './figure.js';
 import { Overlay, useColour } from './overlay.js';
-import { PROBLEMS, holdName, nextMove } from './problems.js';
+import { PROBLEMS, LESSONS, CLIMBS, holdName, nextMove } from './problems.js';
 import { findBeta } from './beta.js';
 import { LIMBS, P, poseBody, onWall, wallFrame } from './body.js';
-import { makeSetup, assess, usage, sit, fitsTwo } from './solve.js';
+import { makeSetup, assess, usage, sit, fitsTwo, clashes } from './solve.js';
 import { judge, NAME, LIMIT } from './judge.js';
 import { effort, LABEL } from './effort.js';
 import { add, sub, mul, lerp, dot, norm, rot } from './vec.js';
@@ -116,9 +116,10 @@ function tell(v, phase) {
   if (v.ok) {
     if (problem.climb) { h = 'Topped out'; p = `${run_.moves} hand moves, ${run_.falls ? run_.falls + (run_.falls === 1 ? ' fall' : ' falls') : 'no falls'}.\nYour hardest pull was the ${NAME[run_.limb]} while going for ${holdName(holdOf(run_.going))}: ${pct(run_.load)} of what that hold can take.`; } else {
     h = 'Stuck it'; p = `At full stretch your ${NAME[stay]} held ${pct(u.force)} of your weight and your feet took ${pct(v.feet)}. ` + (both ? 'Both feet stayed on, so nothing could swing.' : state.flag === 'side' ? 'Your free leg balanced you from the side.' : `Crossing your ${NAME[free].replace('foot', 'leg')} moved your weight across the hinge, so nothing swung.`);
-    const was = problem.tried; if (was) { const d = Math.round((u.force - was) * 100); p += d ? `\nThat is ${Math.abs(d)} points ${d < 0 ? 'less' : 'more'} on your ${NAME[stay]} than last time.` : ''; } problem.tried = u.force; }
+    const was = problem.tried; if (was) { const d = Math.round((u.force - was) * 100); p += d ? `\nThat is ${Math.abs(d)} points ${d < 0 ? 'less' : 'more'} on your ${NAME[stay]} than last time.` : ''; } problem.tried = u.force; p += `\n${problem.learn}`; }
+    markDone();
   } else { h = HEAD[v.why]; p = phase === 'start' ? "You can't hold that position, so you came off before the move." : v.why === 'reach' ? `You couldn't get to ${holdName(holdOf(state.move.to))} from there.` : `You came off going for ${holdName(holdOf(state.move.to))}.`; }
-  box.querySelector('h2').textContent = h; box.querySelector('p').textContent = p; box.classList.toggle('win', v.ok); $('#why').hidden = v.ok; $('#hint').hidden = true; $('#restart').hidden = v.ok || !problem.climb || !run_.moves; $('#again').textContent = v.ok ? problem.climb ? 'Climb it again' : 'Try another way' : phase === 'start' ? 'Go back' : 'Try again'; box.hidden = false;
+  box.querySelector('h2').textContent = h; box.querySelector('p').textContent = p; box.classList.toggle('win', v.ok); $('#why').hidden = v.ok; $('#onward').hidden = !v.ok || problem.climb; $('#onward').textContent = LESSONS.at(-1) === problem ? 'Try a climb' : 'Next lesson'; $('#hint').hidden = true; $('#restart').hidden = v.ok || !problem.climb || !run_.moves; $('#again').textContent = v.ok ? problem.climb ? 'Climb it again' : 'Try another way' : phase === 'start' ? 'Go back' : 'Try again'; box.hidden = false;
 }
 function panel(o, use) {
   const rows = $('#rows'); if (!rows.children.length) rows.innerHTML = LIMBS.map(L => `<div class="row" data-l="${L}"><span>${NAME[L][0].toUpperCase() + NAME[L].slice(1)}</span><span class="bar"><i></i><u hidden></u></span><b></b></div>`).join('');
@@ -187,7 +188,7 @@ const el = renderer.domElement, stop = e => { e.stopImmediatePropagation(); e.pr
 el.addEventListener('pointerdown', e => {
   if (drag) return stop(e); if (e.button) return; const g = grabbed(e); if (!g) return; stop(e); el.setPointerCapture(e.pointerId); seq++; $('#result').hidden = true;
   const w = cur.set.wall, k = g.k, n = k === 'hips' ? new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate() : new THREE.Vector3(...w.N), at = handleAt(k); plane.setFromNormalAndCoplanarPoint(n, new THREE.Vector3(...at));
-  drag = { k, id: e.pointerId, off: g.off, from: structuredClone(state), x: [...cur.x], x0: [...cur.x], p0: at, uv: [dot(at, w.U), dot(at, w.V)], home: start.home ?? cur.x.slice(0, 3), nudge: [...state.nudge], moved: 0, hold: null, n: 0, want: null, v: null }; if (k[1] === 'F') { sel = k; sync(); }
+  drag = { k, id: e.pointerId, off: g.off, from: structuredClone(state), x: [...cur.x], x0: [...cur.x], p0: at, uv: [dot(at, w.U), dot(at, w.V)], home: start.home ?? cur.x.slice(0, 3), nudge: [...state.nudge], moved: 0, sunk0: sunk(cur.o), hold: null, n: 0, want: null, v: null }; if (k[1] === 'F') { sel = k; sync(); }
   showRings(k); dots[k].classList.add('on'); el.style.cursor = 'grabbing'; dirty = true;
 }, { capture: true });
 el.addEventListener('pointermove', e => {
@@ -198,20 +199,23 @@ el.addEventListener('pointermove', e => {
 }, { capture: true });
 const refuse = (k, h) => k[1] === 'F' ? (h.id === state.on.LH || h.id === state.on.RH) && 'Your hand is on that hold' : h.id === state.on.LF || h.id === state.on.RF ? 'Your foot is on that hold' : h.id === state.on[k === 'LH' ? 'RH' : 'LH'] && !fitsTwo(h) && 'Too small for two hands';
 const liveState = () => { const s = structuredClone(state); if (drag.k[1] === 'F' && drag.hold) attach(drag.k, drag.hold, s); else if (drag.k !== 'hips') s.drag = { limb: drag.k, at: drag.uv }; return s; };
+const SINK = 0.025, sunk = o => Math.max(...clashes(o).map(([, , d, need]) => need - d)); // metres one part may press into another before a drag stops
 async function pump() { // one solve at a time, always for the newest pointer position
   const d = drag; if (!d || d.solving) return; d.solving = true;
-  while (drag === d && d.want) { d.want = 0; const st = liveState(), r = await ask(st, 'start', { from: d.x, evals: 260, live: ++d.n }, d.home); if (drag !== d) return; d.x = r.x; const set = makeSetup(problem, st, 'start'); set.home = d.home; d.v = judge(solved(r.x, set)); d.settle = 5; status(d.v, d); d.rest = d.want ? 0 : (d.rest ?? 0) + 1; if (!d.want && d.rest < (d.v.ok ? 3 : 14)) d.want = 1; }
+  while (drag === d && d.want) { d.want = 0; const st = liveState(), r = await ask(st, 'start', { from: d.x, evals: 260, live: ++d.n }, d.home); if (drag !== d) return; const set = makeSetup(problem, st, 'start'); set.home = d.home; const s = solved(r.x, set); d.block = sunk(s.o) > Math.max(SINK, d.sunk0); if (!d.block) { d.x = r.x; d.v = judge(s); if (d.k === 'hips') d.clean = st.nudge; } d.v ??= judge(s); d.settle = 5; status(d.v, d); d.rest = d.want ? 0 : (d.rest ?? 0) + 1; if (!d.want && d.rest < (d.v.ok && !d.block ? 3 : 14)) d.want = 1; }
   d.solving = false;
 }
 function follow() { // every frame while dragging
-  const st = liveState(), set = makeSetup(problem, st, 'start'); set.home = drag.home; const k = calm ? 1 : 0.38, x = cur.x.map((v, i) => v + (drag.x[i] - v) * k); if (drag.k === 'hips') for (let i = 0; i < 3; i++) x[i] = cur.x[i] + (drag.x[i] - cur.x[i]) * 0.6; draw(x, set);
+  const st = liveState(), set = makeSetup(problem, st, 'start'); set.home = drag.home; const k = calm ? 1 : 0.38, x = cur.x.map((v, i) => v + (drag.x[i] - v) * k); if (drag.k === 'hips') for (let i = 0; i < 3; i++) x[i] = cur.x[i] + (drag.x[i] - cur.x[i]) * 0.6; if (sunk(solved(x, set).o) > Math.max(SINK, drag.sunk0)) return; draw(x, set); // the body is in the way: stay at the last clean position
 }
-function status(v, d) { const t = $('#live'), bad = !v.ok || !!d.no; if (d.no) { t.hidden = false; t.classList.add('bad'); t.textContent = d.no; return; } t.hidden = false; t.classList.toggle('bad', bad); t.textContent = !bad ? (d.k === 'hips' ? 'Holding' : d.hold ? 'Let go to grab this hold' : d.k[1] === 'H' ? 'Balanced on the other holds' : 'Balanced: let go to press here') : { swing: 'Swinging open', reach: 'Out of reach', peel: NAME[v.limb] + ' peeling off', grip: NAME[v.limb] + ' overloaded', clash: 'Your body is in the way', leg: NAME[v.limb]?.replace('foot', 'leg') + " can't bend that way", arm: (v.limb ? NAME[v.limb].replace('hand', 'arm') : 'Arm') + ' giving out', hands: 'No hands on', feet: 'No feet on' }[v.why].replace(/^./, c => c.toUpperCase()); }
+function status(v, d) { const t = $('#live'), no = d.no || d.block && 'Your body is in the way', bad = !v.ok || !!no; if (no) { t.hidden = false; t.classList.add('bad'); t.textContent = no; return; } t.hidden = false; t.classList.toggle('bad', bad); t.textContent = !bad ? (d.k === 'hips' ? 'Holding' : d.hold ? 'Let go to grab this hold' : d.k[1] === 'H' ? 'Balanced on the other holds' : 'Balanced: let go to press here') : { swing: 'Swinging open', reach: 'Out of reach', peel: NAME[v.limb] + ' peeling off', grip: NAME[v.limb] + ' overloaded', clash: 'Your body is in the way', leg: NAME[v.limb]?.replace('foot', 'leg') + " can't bend that way", arm: (v.limb ? NAME[v.limb].replace('hand', 'arm') : 'Arm') + ' giving out', hands: 'No hands on', feet: 'No feet on' }[v.why].replace(/^./, c => c.toUpperCase()); }
 function showRings(k) { for (const [id, r] of Object.entries(handRings)) r.visible = k?.length === 2 && id !== state.on[k] && (k[1] === 'H' || (id !== state.on.LH && id !== state.on.RH)); dirty = true; }
 async function release(e, cancelled) {
   if (!drag || e.pointerId !== drag.id) return; stop(e); const d = drag, k = d.k; drag = null; dots[k].classList.remove('on'); showRings(null); $('#live').hidden = true; el.style.cursor = ''; const my = ++seq;
   if (!cancelled && d.moved < 0.02 && k[1] === 'F' && !d.from.on[k] && d.from.flag !== 'side') { state = d.from; state.flag = state.flag === 'back' ? 'inside' : 'back'; sync(); toast(state.flag === 'back' ? 'Leg crossed behind' : 'Leg crossed in front'); return settle(420); }
   if (!cancelled && d.moved < 0.02 && k[1] === 'F' && d.from.on[k] && mode !== 'both') { state = d.from; sel = k; return toe(k, TOES[(TOES.indexOf(state.toes?.[k] ?? 'auto') + 1) % 4]); } // in drag mode, tapping a standing foot turns it
+  if (!cancelled && d.block && k === 'hips') state.nudge = d.clean ?? d.from.nudge; // hips stay where they last fitted
+  else if (!cancelled && d.block && d.moved >= 0.02) d.no ||= 'Your body is in the way';
   if (!cancelled && d.no) { state = d.from; sync(); toast(d.no); return settle(420); } // refused: back to where it was, never a hand that only looks as if it is on
   if (cancelled || d.moved < 0.02) { state = d.from; sync(); return settle(260); } // a tap, or the system took the touch away: nothing changes
   if (k === 'hips') { for (const [i, id] of ['nu', 'nv', 'nn'].entries()) $('#' + id).value = state.nudge[i] * 100; }
@@ -231,12 +235,20 @@ async function release(e, cancelled) {
 }
 el.addEventListener('pointerup', e => release(e), { capture: true }); el.addEventListener('pointercancel', e => release(e, true), { capture: true });
 
-const steep = p => p.angle > 28 ? 'steep overhang' : p.angle > 14 ? 'overhang' : p.angle > 5 ? 'slight overhang' : 'near vertical', groups = [['Learn a move', p => !p.climb], ['Boulders', p => p.climb && !p.rope], ['Roped climbs', p => p.rope]];
-$('#pick').innerHTML = groups.map(([n, f]) => `<optgroup label="${n}">${PROBLEMS.map((p, i) => f(p) ? `<option value="${i}">${p.climb ? p.grade + '  ' : ''}${p.name}</option>` : '').join('')}</optgroup>`).join('');
+const steep = p => p.angle > 28 ? 'steep overhang' : p.angle > 14 ? 'overhang' : p.angle > 5 ? 'slight overhang' : 'near vertical';
+// Lessons and climbs are separate lists. A tick marks the ones you have done.
+const doneList = () => (keep_.get('done') ?? '').split(' ').filter(Boolean), markDone = () => { const d = doneList(); if (!d.includes(problem.id)) { keep_.set('done', [...d, problem.id].join(' ')); menu(); } };
+function menu() {
+  const d = doneList(), opt = (p, n) => `<option value="${PROBLEMS.indexOf(p)}">${p.climb ? p.grade + '  ' : n + 1 + '. '}${p.name}${d.includes(p.id) ? '  ✓' : ''}</option>`, group = (n, l) => `<optgroup label="${n}">${l.map(opt).join('')}</optgroup>`;
+  $('#pick').innerHTML = problem.climb ? group('Boulders', CLIMBS.filter(p => !p.rope)) + group('On a rope', CLIMBS.filter(p => p.rope)) : LESSONS.map(opt).join(''); $('#pick').value = PROBLEMS.indexOf(problem);
+  for (const b of $('#kind').children) b.setAttribute('aria-pressed', (b.dataset.kind === 'climb') === !!problem.climb);
+}
+const lastOpen = {}; $('#kind').onclick = e => { const k = e.target.dataset.kind; if (!k || busy || (k === 'climb') === !!problem.climb) return; if (lesson) endLesson(); const d = doneList(), l = k === 'climb' ? CLIMBS : LESSONS; open(lastOpen[k] ?? PROBLEMS.indexOf(l.find(p => !d.includes(p.id)) ?? l[0])); };
+$('#onward').onclick = () => { if (busy) return; const n = LESSONS[LESSONS.indexOf(problem) + 1] ?? CLIMBS[0]; open(PROBLEMS.indexOf(n)); };
 $('#pick').onchange = e => { if (busy) e.target.value = PROBLEMS.indexOf(problem); else open(+e.target.value); };
 function open(i) {
   problem = PROBLEMS[i]; problem.height ??= Math.max(...problem.holds.map(h => h.v)); state = { ...structuredClone(problem.start), nudge: [0, 0, 0], move: problem.climb ? nextMove(problem, problem.start.on) : { ...problem.move } }; sel = problem.sel; kept = null; last = null; run_ = { moves: 0, falls: 0, load: 0, limb: 'LH', going: 'top' }; overlay.keep(null); $('#keep').textContent = 'Keep to compare'; $('#result').hidden = true; document.documentElement.style.setProperty('--c', problem.colour);
-  $('#pick').value = i; $('#title').textContent = problem.name; $('#meta').textContent = (problem.climb ? `About ${problem.grade}, ${problem.height.toFixed(1)} m, ` : '') + `${problem.angle}° ${steep(problem)}`; $('#goal').textContent = problem.goal; zero();
+  lastOpen[problem.climb ? 'climb' : 'lesson'] = i; menu(); $('#title').textContent = problem.name; $('#meta').textContent = (problem.climb ? `About ${problem.grade}, ${problem.height.toFixed(1)} m, ` : '') + `${problem.angle}° ${steep(problem)}`; $('#goal').textContent = problem.goal; zero();
   controls.maxDistance = Math.max(7, (problem.height + 0.9) * 1.62); gym.tilt(problem.angle); gym.rise(problem.height + 0.45); holdsG?.removeFromParent(); holdsG = new THREE.Group(); gym.wall.add(holdsG); rings = {}; handRings = {}; $('#labels').innerHTML = ''; labels = [];
   problem.holds.forEach((h, k) => { const m = holdMesh(h.type, problem.colour, k + 3 + i * 9), foot = h.type === 'foot'; const [su, sv] = sit(h), hu = h.u + su, hv = h.v + sv; m.position.set(hu, hv, 0); holdsG.add(m); const tag = foot ? h.id.slice(1) : h.id === 'top' ? 'Top' : h.id.toUpperCase();
     const r = new THREE.Mesh(foot ? new THREE.RingGeometry(0.082, 0.092, 48) : new THREE.RingGeometry(0.115, 0.125, 48), new THREE.MeshBasicMaterial({ color: foot ? '#17191c' : '#ffffff' })); r.position.set(hu, hv, 0.004); r.visible = foot; holdsG.add(r); (foot ? rings : handRings)[h.id] = r;
@@ -269,7 +281,7 @@ function coach() {
 }
 function teach(i) { if (i >= STEPS.length) return endLesson(); lesson.i = i; STEPS[i].begin?.(lesson); coach(); }
 function endLesson() { lesson = null; keep_.set('taught', '1'); coach(); }
-async function startLesson() { if (busy) return; lesson = null; $('#pick').value = 0; await open(0); lesson = { i: 0 }; teach(0); }
+async function startLesson() { if (busy) return; lesson = null; await open(0); lesson = { i: 0 }; teach(0); }
 setInterval(() => { if (!lesson) return; if (problem !== PROBLEMS[0]) return endLesson(); if (!drag && !busy && !off && STEPS[lesson.i].done?.(lesson)) teach(lesson.i + 1); else coach(); }, 200);
 $('#help').onclick = startLesson; $('#next').onclick = () => lesson && teach(lesson.i + 1); $('#skip').onclick = endLesson;
 
@@ -303,7 +315,7 @@ function frame0() {
   const away = camera.position.distanceTo(t); $('#handles').style.setProperty('--s', Math.max(0.5, Math.min(1, 6 / away))); $('#labels').classList.toggle('far', away > 8.5); // zoomed out: only the labels that matter
   for (const l of labels) { v3.copy(l.p).applyMatrix4(gym.wall.matrixWorld).project(camera); l.s.style.transform = `translate(${(v3.x + 1) / 2 * innerWidth}px,${(1 - v3.y) / 2 * innerHeight}px) translateY(-50%)`; }
 }
-export const lab = window.lab = { scene, frame0, get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return climber; }, poseBody, get cur() { return cur; }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
+export const lab = window.lab = { PROBLEMS, scene, frame0, sunk: () => sunk(cur.o), get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return climber; }, poseBody, get cur() { return cur; }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
 if (lab.shot) { quality = 1; gym.sun.shadow.mapSize.set(1024, 1024); finish.rt.samples = 0; $('#load').remove(); }
 controls.target.set(0, 1.32, 0.35); camera.position.set(1.45, 1.9, 4.7); controls.update(); size();
 try { climber = await loadClimber(); scene.add(climber.object); worker.postMessage({ m: climber.m }); setMode(autoMode()); await open(0); if (!lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }

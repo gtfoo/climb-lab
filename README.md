@@ -38,7 +38,7 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 
 ## Walls, moves and controls
 
-- `src/problems.js` holds two single-move lessons, four boulders (V0 to V5) and two roped climbs (5c, 6b+). Grades are estimates. `node tools/climb.mjs <id> v` has the model climber climb a wall and prints its beta and loads; `test/climb-*.test.js` fails if a wall can't be topped.
+- `src/problems.js` holds five single-move lessons, six boulders (V0 to V5) and four roped climbs (5c to 7a), shown as two lists. Grades are estimates. Every lesson has a wrong way that must fail and a right way that must work (`test/lessons.test.js`). `node tools/climb.mjs <id> v` has the model climber climb a wall and prints its beta and loads; `test/climb-*.test.js` fails if a wall can't be topped.
 - A move is a hand and a hold. Choose them under "Reach with" and press "Make the move", or drag that hand to the hold: both run the same check. A fall puts you back at the last position that held.
 - `src/beta.js` finds the smallest change of feet, hips or free leg that makes a reach work. Climbs use it for hints.
 - Controls: Drag only, Buttons only, or Drag + buttons. Small screens start in Drag only, others in both; the choice is remembered. In Drag only, tap a crossed free foot to switch it between behind and in front.
