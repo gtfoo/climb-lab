@@ -68,6 +68,10 @@ Any hand hold can carry a `tilt` in degrees; `turned` in `src/solve.js` turns it
 
 After changing a built-in wall or the physics, run `node tools/par.mjs` to redo the model climber's numbers in `src/par.js`. A test fails if a wall changed and they weren't redone.
 
+### Dyno, as a trial
+
+Open the page with `?dyno`. Pull the hips down, flick them up toward the hold and let go. `src/dyno.js` works out the jump: how far the legs push, the take-off speed, the flight under gravity, and whether the hands arrive slowly enough for the hold to stop you. It isn't linked from the page yet.
+
 ### Tired arms
 
 A lesson with `hang` makes the climber hold still for that many seconds first. `lasts` and `left` in `src/judge.js` turn elbow effort into endurance with Rohmert's curve.
