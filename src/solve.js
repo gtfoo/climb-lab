@@ -3,7 +3,7 @@ import { add, sub, mul, mad, dot, cross, len, norm, clamp, rot, qinv, lerp } fro
 import { poseBody, wristAngles, WRIST, legAngles, LEG, bodyAngles, over, onWall, wallFrame, P, NP, LIMBS } from './body.js';
 import { balance, edges } from './forces.js';
 
-const deg = Math.PI / 180;
+const deg = Math.PI / 180, sq2 = v => 40 * v * v;
 // Pull directions are in wall terms [right, up, out]: the way the hold pushes back on the climber.
 export const HOLDS = {
   jug:      { name: 'Jug',      axis: [0, 0.75, -0.65], half: 62, cap: 1.3, grip: 'jug' },
@@ -35,7 +35,7 @@ const slope = (h, a) => { const t = tiltOf(h); return t ? turned({ type: h.type,
 const dir = (w, a) => norm(onWall(w, a[0], a[1], a[2]));
 
 export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
-  const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge };
+  const mv = state.move ?? problem.move, w = wallFrame(problem.angle), H = id => problem.holds.find(h => h.id === id), set = { wall: w, phase, move: mv, toes: state.toes ?? {}, flagAt: state.flagAt, contacts: [], turn: state.turn, nudge: state.nudge, arms: state.arms };
   const hid = L => phase === 'reach' && mv.limb === L ? mv.to : state.on[L], match = !!hid('LH') && hid('LH') === hid('RH') && fitsTwo(H(hid('LH'))) && !state.drag?.limb.endsWith('H'); // both hands on one hold: side by side, sharing what it can take
   for (const L of LIMBS) {
     const hand = L[1] === 'H', moving = phase === 'reach' && mv.limb === L, h = H(moving ? mv.to : state.on[L]), drag = state.drag?.limb === L ? state.drag : null;
@@ -105,6 +105,7 @@ export function cost(x, set, m, out) {
   const yaw = TURN[set.turn] ?? 0; sq(P.yaw, 0.17, 0.55, yaw); sq(P.pitch, 0.4, 0.5, set.wall.V[2] * 0.6); sq(P.roll, 0.22, 0.5); sq(P.twist, 0.38, 0.45, -yaw * 0.32); sq(P.side, 0.28, 0.5); sq(P.flex, 0.30, 0.5, 0.06);
   sq(P.elL, 0.6, 0.3); sq(P.elR, 0.6, 0.3); sq(P.knL, 0.7, 0.3); sq(P.knR, 0.7, 0.3);
   for (const [s, g] of [['L', 1], ['R', -1]]) { const t = TOE[set.toes[s + 'F']]; if (t === undefined) sq(P['ft' + s], 0.38, 0.35, clamp(yaw * 0.85 + g * 0.42, -1.25, 1.25)); else sq(P['ft' + s], 0.14, 1.2, g * t); }
+  if (set.arms === 'bent' && set.phase === 'start' && !set.drag?.limb.endsWith('H')) for (const s of ['L', 'R']) if (set.contacts.some(k => k.id === s + 'H')) c += sq2(o.bend[s + 'H'] - 1.75); // a player choosing to lock off: hold the elbow at about a right angle
   for (const s of ['L', 'R']) c += 1.2 * hinge(o.bend[s + 'F'], 0.25) + 3 * hinge(-o.bend[s + 'F'], -2.35) + 4 * hinge(-o.bend[s + 'H'], -2.3) + (set.phase === 'start' ? 1.1 : 0.5) * hinge(-o.bend[s + 'H'], -0.7); // rest on long arms
   if (set.flag) { // where a flagging leg goes
     const s = set.flag[0], g = s === 'L' ? -1 : 1, k = s === 'L' ? 'R' : 'L', kind = set[set.flag].flag, st = set[k + 'F'], su = U(st.p);

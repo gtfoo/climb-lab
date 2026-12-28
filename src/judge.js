@@ -4,6 +4,11 @@ import { usage, clashes } from './solve.js';
 import { LEG, bodyAngles, over } from './body.js';
 export const NAME = { LH: 'left hand', RH: 'right hand', LF: 'left foot', RF: 'right foot' };
 export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, shoulder: 0.15, body: 8, leg: 10, clash: 0.035 };
+// How long a steady pull lasts, from the share of full strength it takes: Rohmert's endurance curve, in seconds. Below about 15% it can go on more or less for ever.
+export const lasts = f => f < 0.15 ? Infinity : f >= 1 ? 0 : 60 * (-1.5 + 2.1 / f - 0.6 / f ** 2 + 0.1 / f ** 3);
+// The share of full strength left after pulling like that for a while. It gives out when what is left is only just what the pull needs.
+export const left = (f, seconds) => 1 - (1 - f) * Math.min(1, seconds / lasts(f));
+export const weaker = o => len(o.torque.elL) > len(o.torque.elR) ? 'LH' : 'RH'; // the arm whose elbow works hardest
 // Turn left over about the line through the one hand and one foot still on. No grip can stop that turn, so it is a true barn door.
 function hingeTurn(o, set) { const on = set.contacts.filter(c => !c.smear); if (on.length !== 2) return 0; const a = norm(sub(on[0].p, on[1].p)); return dot(a, o.bal.turn) + dot(a, cross(sub(o.com, on[1].p), o.bal.net)); }
 export function judge(sol) {
