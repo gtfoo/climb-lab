@@ -16,7 +16,7 @@ export function feedback(where) { // where() -> short text about what was on scr
   $('#fbform').onsubmit = async e => {
     e.preventDefault(); hush(); const message = text.value.trim(); if (sending) return; if (!message) { tell('Write or say something first.', true); text.focus(); return; }
     sending = send.disabled = true; tell('Sending');
-    try { const r = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, where: where() }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r.status; text.value = ''; tell('Sent. Thank you.'); }
+    try { const r = await fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, where: where(), website: $('#fbweb').value }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r.status; text.value = ''; tell('Sent. Thank you.'); }
     catch (x) { tell(x === 429 ? 'Too many messages just now. Yours is still here: try again in a few minutes.' : 'It did not send. Your message is still here: try again in a moment.', true); }
     sending = send.disabled = false;
   };

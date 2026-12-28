@@ -1,4 +1,5 @@
-# Test, build and rsync dist/ to the server. Caddy serves the directory, so nothing restarts.
+# Test, build and rsync dist/ to the server. Caddy serves the directory, so nothing restarts for the page.
+# With the repository variable FEEDBACK set to 1, server/feedback.mjs goes first: if it isn't healthy, the page isn't touched.
 # Until the deploy key and server secrets are all set, the deploy steps are skipped and the run stays green.
 name: deploy
 on:
@@ -24,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_FEEDBACK: ${{ vars.FEEDBACK == '1' && '1' || '' }}
 
       - name: Is the deploy configured?
         id: cfg
@@ -56,6 +59,16 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
           printf 'Host droplet\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  BatchMode yes\n' "$HOST" "$PORT" "$DEPLOY_USER" > ~/.ssh/config
 
+      - name: Ship the feedback program
+        if: steps.cfg.outputs.ready == 'true' && vars.FEEDBACK == '1'
+        timeout-minutes: 5
+        env:
+          APP_DIR: ${{ secrets.DROPLET_APP_DIR }}
+        run: |
+          ssh droplet "mkdir -p '$APP_DIR/server'"
+          scp -q server/feedback.mjs "droplet:$APP_DIR/server/incoming.mjs"
+          ssh droplet "APP_DIR='$APP_DIR' bash -s" < server/deploy.sh
+
       - name: Ship
         if: steps.cfg.outputs.ready == 'true'
         env:
@@ -76,3 +89,10 @@ jobs:
           for f in dist/assets/index-*.js dist/assets/climber-*.bin; do
             curl -fsS --retry 3 --max-time 30 -o /dev/null "$site/${f#dist/}"
           done
+
+      # An empty message must be refused by the program itself. Nothing is emailed.
+      - name: Can feedback get through?
+        if: steps.cfg.outputs.ready == 'true' && vars.FEEDBACK == '1'
+        run: |
+          code=$(curl -sS --retry 3 --max-time 20 -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"message":""}' https://climb-lab.gtfoo.com/api/feedback)
+          [ "$code" = 400 ] || { echo "expected 400 from the feedback program, got $code"; exit 1; }

@@ -254,7 +254,7 @@ function menu() {
   $('#pick').innerHTML = problem.climb ? group('Boulders', CLIMBS.filter(p => !p.rope)) + group('On a rope', CLIMBS.filter(p => p.rope)) : LESSONS.map(opt).join(''); $('#pick').value = PROBLEMS.indexOf(problem);
   for (const b of $('#kind').children) b.setAttribute('aria-pressed', (b.dataset.kind === 'climb') === !!problem.climb);
 }
-// the button shows only where the server can receive it: set VITE_FEEDBACK=1 in the build once /api/feedback exists
+// the button shows only where the server can receive it: the deploy sets VITE_FEEDBACK when the repository variable FEEDBACK is 1
 if (import.meta.env.DEV || import.meta.env.VITE_FEEDBACK) feedback(() => `${problem?.climb ? problem.grade + ' ' : ''}${problem?.name}, ${mode}, ${innerWidth}x${innerHeight}`);
 const lastOpen = {}; $('#kind').onclick = e => { const k = e.target.dataset.kind; if (!k || busy || (k === 'climb') === !!problem.climb) return; if (lesson) endLesson(); const d = doneList(), l = k === 'climb' ? CLIMBS : LESSONS; open(lastOpen[k] ?? PROBLEMS.indexOf(l.find(p => !d.includes(p.id)) ?? l[0])); };
 $('#onward').onclick = () => { if (busy) return; const n = LESSONS[LESSONS.indexOf(problem) + 1] ?? CLIMBS[0]; open(PROBLEMS.indexOf(n)); };

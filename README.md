@@ -45,3 +45,7 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 - The tutorial opens on the first visit and from "How to play". `tools/drag.mjs teach` plays it.
 - Legs have limits too: ankle, foot roll, knee twist and hip roll (`LEG` in `src/body.js`). A standing leg past them is refused as "Leg can't bend that way". `tools/legs.mjs` measures them; add positions people report as impossible to `REPORTED` there, and `test/legs.test.js` keeps them fixed.
 - Each foot turns by itself, or can be set to toes in, at the wall or out. In Drag only, tap a standing foot to cycle through them.
+
+## Feedback
+
+The Feedback box posts to `/api/feedback`, handled by `server/feedback.mjs`: no dependencies, loopback only, port 3009, mails through Resend. Its settings (`FEEDBACK_TO`, `FEEDBACK_FROM`, `RESEND_API_KEY`) live only in a private file on the server. The button appears, and the program is deployed, once the repository variable `FEEDBACK` is `1`.
