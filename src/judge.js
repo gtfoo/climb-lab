@@ -19,7 +19,7 @@ export function judge(sol) {
   r.arm = Math.max(len(o.torque.elL), len(o.torque.elR)); r.hands = (u.LH?.force ?? 0) + (u.RH?.force ?? 0); r.feet = (u.LF?.force ?? 0) + (u.RF?.force ?? 0);
   const worst = Object.entries(u).sort((a, b) => b[1].load - a[1].load)[0];
   const bent = set.contacts.filter(c => c.id[1] === 'F' && !c.smear).flatMap(c => Object.entries(LEG).map(([k, [lo, hi]]) => { const a = o.legs[c.id[0]][k]; return [c.id, k, a, Math.max(lo - a, a - hi)]; })).filter(b => b[3] > LIMIT.leg).sort((a, b) => b[3] - a[3])[0]; // a standing leg bent further than it goes
-  const far = bodyAngles(o).filter(a => !a[1] || set.contacts.some(c => c.id === a[1]) || a[1] === set.drag?.limb || a[1] === mover && set.phase === 'reach').map(a => [...a, over(a)]).filter(a => a[3] > LIMIT.body).sort((a, b) => b[3] - a[3])[0]; // back, shoulder or hip past what an ordinary body does
+  const far = bodyAngles(o).filter(a => !a[1] || set.contacts.some(c => c.id === a[1]) || (a[1] === set.drag?.limb || a[1] === mover && set.phase === 'reach') && a[0] !== 'high' && a[0] !== 'knot').map(a => [...a, over(a)]).filter(a => a[3] > LIMIT.body).sort((a, b) => b[3] - a[3])[0]; // back, shoulder or hip past what an ordinary body does
   const hit = clashes(o).map(([L, what, d, need]) => [L, what, need - d]).filter(c => c[2] > (c[1] === 'wall' ? LIMIT.wall : LIMIT.clash)).sort((a, b) => b[2] - a[2])[0]; // overlap deeper than soft flesh gives
   const on = set.contacts.filter(c => !c.smear).map(c => c.id[1]);
   if (!on.includes('H')) r.why = 'hands'; else if (!on.includes('F')) r.why = 'feet';

@@ -114,7 +114,7 @@ PROBLEMS.push(
     goal: 'The top hold is above your left hand, and your right hand has to get it. Your right hip is already in. Is that right here?',
     learn: 'Turning a hip in is not always better. To reach across your body, stay square and stand up on both legs. Turned right you fall short, and turned left your arm has to hold far too much.',
     hints: ['Try the reach with each hip in, and look at how hard your arm works.', 'You are reaching across yourself, so neither side is the one to turn.', 'Choose Square under Hips, then reach.'],
-    holds: [ jug('a', -0.19, 1.73), jug('b', 0.44, 1.57), chip('f1', -0.28, 0.47), chip('f2', 0.27, 0.61), jug('top', -0.20, 2.74) ],
+    holds: [ jug('a', -0.19, 1.73), jug('b', 0.44, 1.57), chip('f1', -0.28, 0.47), chip('f2', 0.27, 0.61), jug('top', -0.24, 2.71) ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'right', flag: 'side' } },
   { id: 'leg-out', order: 9, name: 'Leg out to the side', angle: 8, colour: '#7b5bd1', move: { limb: 'LH', to: 'top' }, sel: 'RF', eye: 1.6,
     goal: 'There is one foothold, and your left foot is on it. Reach the top with your left hand. Where should your right leg go?',
