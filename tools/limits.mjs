@@ -1,0 +1,4 @@
+// How far backs, shoulders and hips turn in the positions a wall accepts, and how often each verdict comes up. node tools/limits.mjs <problem>
+import { PROBLEMS } from '../src/problems.js'; import { bodyAngles, over } from '../src/body.js'; import { len } from '../src/vec.js'; import { positions, check } from './audit.mjs';
+const p = PROBLEMS.find(q => q.id === process.argv[2]), why = {}, a = {}, sh = []; for (const q of positions(p)) { const { s, j } = check(p, q); why[j.why] = (why[j.why] ?? 0) + 1; if (!j.ok) continue; sh.push(Math.max(len(s.o.torque.shL), len(s.o.torque.shR))); for (const b of bodyAngles(s.o)) if (!b[1] || s.set.contacts.some(c => c.id === b[1])) (a[b[0]] ??= []).push(over(b)); }
+console.log(p.id, JSON.stringify(why), 'most past limit:', Object.entries(a).map(([k, v]) => `${k} ${Math.max(...v).toFixed(0)}`).join(' '), '| shoulder', Math.max(...sh).toFixed(3));

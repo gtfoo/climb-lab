@@ -1,6 +1,6 @@
 // Finds the pose a climber would settle into: holds and technique fixed, everything else free.
 import { add, sub, mul, mad, dot, cross, len, norm, clamp, rot, qinv, lerp } from './vec.js';
-import { poseBody, wristAngles, WRIST, legAngles, LEG, onWall, wallFrame, P, NP, LIMBS } from './body.js';
+import { poseBody, wristAngles, WRIST, legAngles, LEG, bodyAngles, over, onWall, wallFrame, P, NP, LIMBS } from './body.js';
 import { balance, edges } from './forces.js';
 
 const deg = Math.PI / 180;
@@ -38,7 +38,7 @@ export function makeSetup(problem, state, phase) { // phase 'start' | 'reach'
     } else { if (set.flag) set[L] = { p: onWall(w, 0.2, 0.3, 0.2), free: 1, crossed: 0 }; else { set[L] = { flag: state.flag }; set.flag = L; } }
   }
   if (set.flag) { const c = { id: set.flag, smear: true, edges: edges(w.N, SMEAR.half * deg), axis: w.N, half: SMEAR.half * deg, cap: SMEAR.cap, cost: 0.5 }; set.contacts.push(c); set.smear = c; }
-  const t = H(mv.to), d = state.drag; set.look = d && d.limb[1] === 'H' ? onWall(w, ...d.at, 0.02) : onWall(w, t.u, t.v, 0.02);
+  const t = H(mv.to), d = set.drag = state.drag; set.look = d && d.limb[1] === 'H' ? onWall(w, ...d.at, 0.02) : onWall(w, t.u, t.v, 0.02);
   return set;
 }
 
@@ -80,6 +80,7 @@ export function cost(x, set, m, out) {
   { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85) + 200 * hinge(-e, -1); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
   // ankles, knees and hip sockets: the same
   for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88) + 200 * hinge(-e, -1); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
+  for (const a of o.body = bodyAngles(o)) { const e = over(a) / 10; if (e > -0.5) c += (a[1] ? 3 : 8) * (e + 0.5) ** 2 + (e > 0 ? 12 * e * e : 0); } // back, shoulders and hips
   // comfort: hips and back within normal range
   const Q = qinv(o.q.hips); for (const [s, g] of [['L', 1], ['R', -1]]) { const t = rot(Q, norm(sub(o['kn' + s], o['hip' + s]))), ab = Math.atan2(t[0] * g, Math.hypot(t[1], t[2])), cross_ = set.flag === s + 'F' && set[s + 'F'].flag !== 'side'; c += 6 * hinge(t[2], -0.30) * 4 + 16 * hinge(-ab, -0.85) + 8 * hinge(ab, cross_ ? -0.75 : -0.25) + 8 * hinge(-t[1], -0.55); }
   const sq = (i, a, k, z = 0) => { const d = (x[i] - z) / a; c += k * d * d; };

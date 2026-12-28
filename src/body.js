@@ -46,7 +46,7 @@ export function poseBody(x, set, m) {
   const pel = o.pelvis = onWall(w, x[P.u], x[P.v], x[P.n]);
   // pitch leans the whole body with the wall, then yaw > 0 turns the right hip to the wall
   const Q = o.q.hips = qmul(qaxis(X, x[P.pitch]), qmul(qaxis(Y, x[P.yaw]), qmul(qaxis(Z, x[P.roll]), FACE)));
-  const bend = qmul(qaxis(Y, x[P.twist]), qmul(qaxis(Z, x[P.side]), qaxis(X, x[P.flex]))), C = o.q.chest = qmul(Q, bend);
+  const bend = qmul(qaxis(Y, x[P.twist]), qmul(qaxis(Z, x[P.side]), qaxis(X, x[P.flex]))), C = o.q.chest = qmul(Q, bend); o.trunk = [x[P.twist], x[P.side], x[P.flex]];
   o.q.spine = []; let p = pel; const n = m.spine.length; o.spine = [];
   for (let i = 0; i < n; i++) { p = add(p, rot(i ? o.q.spine[i - 1] : Q, m.spine[i])); o.spine.push(p); o.q.spine.push(slerp(Q, C, (i + 1) / n)); }
   const top = p; o.neck = add(top, rot(C, m.neck)); o.head = add(o.neck, rot(C, m.head));
@@ -102,6 +102,15 @@ export function wristAngles(o, m) {
   } return r;
 }
 
+// The same for back, shoulders and hips, in degrees: an ordinary active adult, not a gymnast.
+export const BODY = { twist: [-45, 45], side: [-32, 32], arch: [-25, 60], behind: [-91, 45], across: [-91, 52], fold: [-1, 130], open: [-45, 55], back: [-91, 28] };
+// [part, limb or null, angle]. behind: upper arm back past the line of the chest. across: over to the other side. fold: knee up toward the chest. open: thigh out sideways. back: thigh behind the hips.
+export function bodyAngles(o) {
+  const D = 180 / Math.PI, as = v => Math.asin(clamp(v, -1, 1)) * D, r = [['twist', null, o.trunk[0] * D], ['side', null, o.trunk[1] * D], ['arch', null, o.trunk[2] * D]], qc = qinv(o.q.chest), qp = qinv(o.q.hips);
+  for (const [s, g] of [['L', 1], ['R', -1]]) { const a = rot(qc, norm(sub(o['el' + s], o['sh' + s]))), t = rot(qp, norm(sub(o['kn' + s], o['hip' + s]))); r.push(['behind', s + 'H', as(-a[2])], ['across', s + 'H', as(-a[0] * g)], ['fold', s + 'F', Math.acos(clamp(-t[1], -1, 1)) * D], ['open', s + 'F', as(t[0] * g)], ['back', s + 'F', as(-t[2])]); }
+  return r;
+}
+export const over = ([k, , a]) => Math.max(BODY[k][0] - a, a - BODY[k][1]); // degrees past the limit, negative inside it
 export const LEG = { ankle: [-55, 32], tilt: [-32, 32], twist: [-50, 50], hip: [-65, 65] }; // degrees: heel up to shin forward, sole rolled sideways, foot turned against the knee, thigh rolled in its socket
 // How far each ankle, knee and hip is turned. ankle passes 90 when the shin hangs below the foot, which no ankle can do.
 export function legAngles(o, m) {

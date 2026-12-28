@@ -49,9 +49,6 @@ export function buildGym(renderer, scene) {
   const mats = [panel(3, '#cfcac0'), panel(8, '#cbc6bc'), panel(21, '#d2cdc4')]; const pg = new THREE.PlaneGeometry(1.2, 1.2), rows = [];
   for (let i = -3; i < 4; i++) for (let j = 0; j < 8; j++) { const e = new THREE.Mesh(pg, mats[(i * 5 + j * 3 + 21) % 3]); e.position.set(i * 1.2, j * 1.2 + 0.6 - 0.15, 0); e.receiveShadow = true; e.userData.v = j * 1.2 - 0.15; rows.push(e); wall.add(e); }
   const trim = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: '#8d7350', roughness: 0.8 })); trim.position.set(0, 4.72, 0); trim.castShadow = true; wall.add(trim);
-  // other people's problems, off to the sides
-  const r = rnd(77), cs = ['#e2b007', '#3f8f4f', '#7a4aa0', '#e07a1f', '#2b2b2e', '#d85c8a']; const deco = new THREE.Group(); wall.add(deco);
-  for (let i = 0; i < 92; i++) { const side = i % 2 ? 1 : -1, t = ['jug', 'crimp', 'sloper', 'foot', 'foot', 'sideR'][r() * 6 | 0], c = Math.floor(r() * 3) + (side > 0 ? 3 : 0), e = holdMesh(t, cs[c], i + 5); e.position.set(side * (1.05 + r() * 2.6), 0.3 + r() * 4.1 + (i < 46 ? 0 : 4.5), 0); e.rotation.z = (r() - 0.5) * 1.6; const k = 0.8 + r() * 0.7; e.scale.setScalar(k); deco.add(e); }
   // mats
   const vinyl = (c, s) => detail(new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }), 'n3(vRest*160.)*.6+n3(vRest*vec3(3.,1.,3.))*14.', 0.0009, `float sm=n3(vRest*vec3(2.,1.,2.)+${s}.); diffuseColor.rgb=mix(diffuseColor.rgb*.88,vec3(.8,.8,.78),sm*.05);`);
   for (let i = -3; i < 4; i++) for (let j = 0; j < 3; j++) { const e = new THREE.Mesh(new THREE.BoxGeometry(1.485, 0.3, 1.985), vinyl((i + j) & 1 ? '#1f3d55' : '#24465f', i + j * 3)); e.position.set(i * 1.5, -0.155, j * 2 + 0.4); e.receiveShadow = true; scene.add(e); }
@@ -59,5 +56,5 @@ export function buildGym(renderer, scene) {
   // the room behind the camera and to the sides
   const plaster = new THREE.MeshStandardMaterial({ color: '#c9c5bb', roughness: 0.95 }); for (const x of [-5.6, 5.6]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), plaster); e.position.set(x, 6.7, 4.5); e.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; e.receiveShadow = true; scene.add(e); }
   const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 14), plaster); back.position.set(0, 6.7, 11); back.rotation.y = Math.PI; scene.add(back);
-  return { wall, sun, light(y) { sun.position.y = 4.3 + y; sun.target.position.y = y; }, rise(h) { const n = Math.max(4, Math.ceil((h + 0.15) / 1.2)), top = n * 1.2 - 0.15; for (const e of rows) e.visible = e.userData.v < top - 0.1; for (const e of deco.children) e.visible = e.position.y < top - 0.15; trim.position.y = top + 0.07; }, tilt(deg) { wall.rotation.x = deg * Math.PI / 180; } };
+  return { wall, sun, light(y) { sun.position.y = 4.3 + y; sun.target.position.y = y; }, rise(h) { const n = Math.max(4, Math.ceil((h + 0.15) / 1.2)), top = n * 1.2 - 0.15; for (const e of rows) e.visible = e.userData.v < top - 0.1; trim.position.y = top + 0.07; }, tilt(deg) { wall.rotation.x = deg * Math.PI / 180; } };
 }
