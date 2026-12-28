@@ -70,7 +70,10 @@ export function clashes(o) {
     const k = s === 'L' ? 'R' : 'L', el = o['el' + s], ha = o['hand' + s];
     r.push([s + 'H', 'body', segDist(lerp(el, ha, 0.15), ha, o.pelvis, chest), 0.165], [s + 'H', 'thigh', segDist(el, ha, o['hip' + s], o['kn' + s]), 0.11], [s + 'H', 'thigh', segDist(el, ha, o['hip' + k], o['kn' + k]), 0.11], [s + 'H', 'head', segDist(el, ha, o.head, o.crown), 0.135], [s + 'F', 'chest', segDist(lerp(o['hip' + s], o['kn' + s], 0.7), o['kn' + s], lerp(o.pelvis, chest, 0.5), chest), 0.19]);
     for (const l of ['L', 'R']) { const hp = o['hip' + l], kn = o['kn' + l], an = o['ank' + l], up = lerp(o['sh' + s], el, 0.35); r.push([s + 'H', 'lower leg', segDist(el, ha, kn, an), 0.095], [s + 'H', 'thigh', segDist(up, el, hp, kn), 0.115], [s + 'H', 'lower leg', segDist(up, el, kn, an), 0.10]); }
-  } r.push(['RH', 'other arm', segDist(o.elL, o.handL, o.elR, o.handR), 0.075]); return r;
+  } r.push(['RH', 'other arm', segDist(o.elL, o.handL, o.elR, o.handR), 0.075]);
+  // the wall, and any volume on it, is as solid as you are: how far the middle of each part has to stay off it
+  const { wall: w, volumes } = o.set, front = Math.abs(dot(rot(o.q.hips, [0, 0, 1]), w.N)) /* facing it, a pelvis is thicker than side-on */, off = p => dot(p, w.N) - (volumes ? depth(volumes, dot(p, w.U), dot(p, w.V)) : 0); for (const s of ['L', 'R']) r.push([s + 'F', 'wall', off(o['kn' + s]), 0.066], [s + 'F', 'wall', off(lerp(o['hip' + s], o['kn' + s], 0.8)), 0.092], [s + 'F', 'wall', off(lerp(o['hip' + s], o['kn' + s], 0.5)), 0.1], [s + 'F', 'wall', off(o['hip' + s]), 0.085 + 0.03 * front], [s + 'H', 'wall', off(o['el' + s]), 0.045]);
+  return r;
 }
 
 export function assess(x, set, m) {
@@ -89,6 +92,8 @@ export function cost(x, set, m, out) {
   for (const L of LIMBS) c += 9000 * o.gap[L] ** 2 + 30 * o.gap[L];
   c += 14 * Math.min(o.bal.miss, 1.5) + 4 * o.bal.effort;
   for (const s of ['L', 'R']) { c += 60 * dot(o.torque['el' + s], o.torque['el' + s]) + 14 * dot(o.torque['sh' + s], o.torque['sh' + s]) + 6 * dot(o.torque['kn' + s], o.torque['kn' + s]); }
+  // Nobody picks a comfier pose that falls off over one that holds: past these the cost climbs steeply. They sit just inside the limits in judge.js.
+  c += 4000 * hinge(-o.bal.miss, -0.012); for (const s of ['L', 'R']) c += 8000 * hinge(-len(o.torque['el' + s]), -0.108) + 5000 * hinge(-len(o.torque['sh' + s]), -0.142);
   // stay out of the wall and out of yourself
   const face = Math.abs(dot(rot(o.q.hips, [0, 0, 1]), w.N)), thick = 0.07 + 0.05 * face; // side-on, a hip fits closer to the wall than a belly does
   const B = set.volumes ? p => N(p) - depth(set.volumes, U(p), V(p)) : N; // clear of the wall, and of whatever stands out from it
@@ -96,11 +101,11 @@ export function cost(x, set, m, out) {
   c += 500 * (hinge(segDist(o.hipL, o.knL, o.knR, o.ankR), 0.12) + hinge(segDist(o.hipR, o.knR, o.knL, o.ankL), 0.12) + hinge(segDist(o.knL, o.ankL, o.knR, o.ankR), 0.10) + hinge(len(sub(o.knL, o.knR)), 0.13));
   c += 300 * (hinge(len(sub(o.crown, o.elL)), 0.17) + hinge(len(sub(o.crown, o.elR)), 0.17));
   { const ft = ['LF', 'RF'].filter(L => set[L].hold).map(L => V(set[L].p)); if (ft.length) c += 7 * hinge(V(o.pelvis) - Math.max(...ft), 0.30); } // nobody rests with their hips below their feet
-  for (const [, , d, need] of o.clash = clashes(o)) c += 7000 * hinge(d, need);
+  for (const [, what, d, need] of o.clash = clashes(o)) c += (what !== 'wall' ? 7000 : set.soft ? 2500 : 40000) * hinge(d, need); // flesh gives a little, a wall doesn't
   // wrists: free in the middle of their range, then rapidly impossible
-  { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85) + 200 * hinge(-e, -1); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
+  { const A = wristAngles(o, m); for (const s of ['L', 'R']) { const a = A[s]; for (const k in WRIST) { const e = Math.abs(a[k]) / WRIST[k]; c += 0.25 * e * e + 60 * hinge(-e, -0.85) + 1500 * hinge(-e, -1); } sq0(P['hd' + s], 0.4, 0.3); c += 30 * hinge(-Math.abs(x[P['hd' + s]]), -0.75); } }
   // ankles, knees and hip sockets: the same
-  for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88) + 200 * hinge(-e, -1); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
+  for (const s of ['L', 'R']) { const a = o.legs[s]; for (const k in LEG) { const [lo, hi] = LEG[k], e = Math.abs(a[k] - (lo + hi) / 2) / ((hi - lo) / 2); c += 0.12 * e * e + 40 * hinge(-e, -0.88) + 1000 * hinge(-e, -1); } sq0(P['hp' + s], 0.45, 0.3); c += 30 * hinge(-Math.abs(x[P['hp' + s]]), -0.9); }
   for (const a of o.body = bodyAngles(o)) { const e = over(a) / 10; if (e > -0.5) c += (a[1] ? 3 : 8) * (e + 0.5) ** 2 + (e > 0 ? 12 * e * e : 0); } // back, shoulders and hips
   // comfort: hips and back within normal range
   const Q = qinv(o.q.hips); for (const [s, g] of [['L', 1], ['R', -1]]) { const t = rot(Q, norm(sub(o['kn' + s], o['hip' + s]))), ab = Math.atan2(t[0] * g, Math.hypot(t[1], t[2])), cross_ = set.flag === s + 'F' && set[s + 'F'].flag !== 'side'; c += 6 * hinge(t[2], -0.30) * 4 + 16 * hinge(-ab, -0.85) + 8 * hinge(ab, cross_ ? -0.75 : -0.25) + 8 * hinge(-t[1], -0.55); }
@@ -128,6 +133,7 @@ export function cost(x, set, m, out) {
 
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const SCALE = [0.12, 0.12, 0.08, 0.15, 0.15, 0.12, 0.15, 0.12, 0.12, 0.4, 0.4, 0.4, 0.4, 0.25, 0.25, 0.12, 0.12, 0.2, 0.2, 0.2, 0.2];
+const SCATTER = [0.7, 0.5, 0.35, 0.5, 0.6, 0.3, 0.4, 0.4, 0.5, ...Array(12).fill(0.9)]; // how far apart the first guesses are
 // (1+1) evolution strategy with a learned covariance (Igel et al. 2006): no gradients, and it copes with the corners in the cost
 function minimise(f, x0, evals, seed, s0 = 1) {
   const r = rng(seed), n = NP, gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
@@ -145,7 +151,7 @@ function minimise(f, x0, evals, seed, s0 = 1) {
   return [x, fx];
 }
 
-export function firstGuess(set) {
+function firstGuess(set) {
   const w = set.wall, U = p => dot(p, w.U), V = p => dot(p, w.V), hu = (U(set.LH.p) + U(set.RH.p)) / 2, hv = Math.min(V(set.LH.p), V(set.RH.p)), f = ['LF', 'RF'].map(L => set[L].p).filter(Boolean), fu = f.length ? f.reduce((t, p) => t + U(p), 0) / f.length : hu, fv = f.length ? Math.max(...f.map(V)) : hv - 1.3;
   const x = new Array(NP).fill(0), yaw = TURN[set.turn] ?? 0; x[P.u] = (hu + fu) / 2; x[P.v] = clamp(hv - 0.75, fv + 0.35, fv + 0.85); x[P.n] = 0.34; x[P.yaw] = yaw; x[P.twist] = -yaw * 0.32; x[P.pitch] = w.V[2] * 0.6; x[P.ftL] = yaw * 0.85 + 0.42; x[P.ftR] = yaw * 0.85 - 0.42;
   if (set.flag) { const g = set.flag === 'LF' ? -1 : 1, side = set[set.flag].flag === 'side'; x[P.flU] = side ? g * 0.5 : -g * 0.45; x[P.flV] = -0.65; if (set.flagAt) { x[P.flU] = set.flagAt[0] - x[P.u]; x[P.flV] = set.flagAt[1] - x[P.v]; } }
@@ -153,10 +159,12 @@ export function firstGuess(set) {
 }
 export function solve(set, m, { from, evals = 1400, starts = 3, live } = {}) {
   if (live) { const r = minimise(x => cost(x, set, m), from, evals, 5 + (live % 97), 0.22), out = {}; cost(r[0], set, m, out); return { x: r[0], cost: r[1], o: out.o, set }; }
-  const f = x => cost(x, set, m); let best = null;
-  const seeds = from ? [from] : []; if (!from || starts > 1) { const g = firstGuess(set); seeds.push(g); const s = [...g]; s[0] += 0.18; s[2] += 0.08; seeds.push(s); const t = [...g]; t[0] -= 0.18; t[1] += 0.12; seeds.push(t); }
-  seeds.slice(0, starts).forEach((s, i) => { const r = minimise(f, s, evals, 11 + i * 7, from && !i ? 0.35 : 1); if (!best || r[1] < best[1]) best = r; });
-  const last = minimise(f, best[0], Math.round(evals / 2), 97, 0.25), out = {}; out.cost = cost(last[0], set, m, out); return { x: last[0], cost: out.cost, o: out.o, set };
+  const f = x => cost(x, set, m); set.soft = true; // look around with a wall that gives a little, so the search can't get stuck against it, then finish against the hard one
+  // Many short looks from scattered guesses, then the best one or two in earnest: a single long search too often settles in a poor pose and calls a good move impossible.
+  const [n, look, keep, work, polish] = starts > 2 ? [8, 2 / 7, 2, 9 / 14, 1 / 2] : starts > 1 ? [4, 2 / 7, 1, 8 / 9, 1 / 2] : [1, 1, 0, 0, 1 / 2], g = firstGuess(set), r = rng(77), seeds = from ? [from, g] : [g], by = (a, b) => a[1] - b[1], N = k => Math.round(evals * k);
+  while (seeds.length < n) seeds.push(g.map((v, i) => v + SCATTER[i] * (r() - 0.5)));
+  let l = seeds.slice(0, n).map((s, i) => minimise(f, s, N(look), 11 + i * 7, i || from ? from && !i ? 0.35 : 0.6 : 1)).sort(by); if (keep) l = l.slice(0, keep).map((b, i) => minimise(f, b[0], N(work), 41 + i, 0.3)).sort(by);
+  set.soft = false; const last = l.map(b => minimise(f, b[0], N(polish), 97, 0.25)).sort(by)[0], out = {}; out.cost = cost(last[0], set, m, out); return { x: last[0], cost: out.cost, o: out.o, set };
 }
 
 // How hard each hold is being used: 1 is the point where it is expected to fail.

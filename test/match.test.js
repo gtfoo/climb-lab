@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { body } from './helpers.mjs'; import { PROBLEMS } from '../src/problems.js'; import { makeSetup, solve, fitsTwo, clashes } from '../src/solve.js'; import { judge } from '../src/judge.js';
 const p = PROBLEMS.find(q => q.id === 'thin-air'), go = (on, phase, move = { limb: 'LH', to: 'c' }) => { const set = makeSetup(p, { on: { LF: 'f1', RF: 'f2', ...on }, turn: 'square', flag: 'side', nudge: [0, 0, 0], move }, phase), s = solve(set, body); return { set, j: judge(s) }; };
 test('two hands match on one hold, side by side, sharing it', () => { const { set, j } = go({ LH: 'a', RH: 'a' }, 'start'); assert.ok(j.ok, j.why); assert.ok(set.RH.p[0] - set.LH.p[0] > 0.07); assert.ok(set.contacts[0].cap < 1); });
-test('only holds wide enough for two hands can be matched', () => { for (const q of PROBLEMS) for (const h of q.holds) assert.equal(fitsTwo(h), h.type === 'jug' || h.type === 'sloper', h.type); });
+test('only holds wide enough for two hands can be matched', () => { for (const q of PROBLEMS) for (const h of q.holds.filter(h => h.type !== 'face')) assert.equal(fitsTwo(h), h.type === 'jug' || h.type === 'sloper', h.type); });
 test('the right hand can move onto the hold the left is on', () => assert.ok(go({ LH: 'a', RH: 'b' }, 'reach', { limb: 'RH', to: 'a' }).j.ok));
 test('from a match, the left hand can go on to the next hold', () => { const { j } = go({ LH: 'a', RH: 'a' }, 'reach'); assert.notEqual(j.why, 'hands'); console.log('# verdict', j.why, 'short', (j.short * 100).toFixed(1), 'cm'); });
 test('an arm left behind folds beside the body, not through it, even in a move that fails', () => { const b = PROBLEMS.find(q => q.id === 'barn-door');

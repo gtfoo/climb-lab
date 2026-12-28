@@ -3,7 +3,7 @@ import { dot, len, sub, cross, norm } from './vec.js';
 import { usage, clashes } from './solve.js';
 import { LEG, bodyAngles, over } from './body.js';
 export const NAME = { LH: 'left hand', RH: 'right hand', LF: 'left foot', RF: 'right foot' };
-export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, shoulder: 0.15, body: 8, leg: 10, clash: 0.035 };
+export const LIMIT = { gap: 0.025, miss: 0.02, elbow: 0.115, shoulder: 0.15, body: 8, leg: 10, clash: 0.035, wall: 0.015 };
 // How long a steady pull lasts, from the share of full strength it takes: Rohmert's endurance curve, in seconds. Below about 15% it can go on more or less for ever.
 export const lasts = f => f < 0.15 ? Infinity : f >= 1 ? 0 : 60 * (-1.5 + 2.1 / f - 0.6 / f ** 2 + 0.1 / f ** 3);
 // The share of full strength left after pulling like that for a while. It gives out when what is left is only just what the pull needs.
@@ -19,7 +19,7 @@ export function judge(sol) {
   const worst = Object.entries(u).sort((a, b) => b[1].load - a[1].load)[0];
   const bent = set.contacts.filter(c => c.id[1] === 'F' && !c.smear).flatMap(c => Object.entries(LEG).map(([k, [lo, hi]]) => { const a = o.legs[c.id[0]][k]; return [c.id, k, a, Math.max(lo - a, a - hi)]; })).filter(b => b[3] > LIMIT.leg).sort((a, b) => b[3] - a[3])[0]; // a standing leg bent further than it goes
   const far = bodyAngles(o).filter(a => !a[1] || set.contacts.some(c => c.id === a[1]) || a[1] === set.drag?.limb || a[1] === mover && set.phase === 'reach').map(a => [...a, over(a)]).filter(a => a[3] > LIMIT.body).sort((a, b) => b[3] - a[3])[0]; // back, shoulder or hip past what an ordinary body does
-  const hit = clashes(o).map(([L, what, d, need]) => [L, what, need - d]).filter(c => c[2] > LIMIT.clash).sort((a, b) => b[2] - a[2])[0]; // overlap deeper than soft flesh gives
+  const hit = clashes(o).map(([L, what, d, need]) => [L, what, need - d]).filter(c => c[2] > (c[1] === 'wall' ? LIMIT.wall : LIMIT.clash)).sort((a, b) => b[2] - a[2])[0]; // overlap deeper than soft flesh gives
   const on = set.contacts.filter(c => !c.smear).map(c => c.id[1]);
   if (!on.includes('H')) r.why = 'hands'; else if (!on.includes('F')) r.why = 'feet';
   else if (r.short > LIMIT.gap) { r.why = 'reach'; r.limb = Object.entries(o.gap).sort((a, b) => b[1] - a[1])[0][0]; }

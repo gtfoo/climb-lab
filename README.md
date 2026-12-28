@@ -48,7 +48,7 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 
 ## Your own walls
 
-My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, tap one to change it. The start and finish follow from the holds: lowest to highest, or end to end for a traverse. "Check it" sends the model climber up and estimates a grade. Walls are kept in the browser's own storage. A shared link carries the whole wall after the `#`, so the server never sees it, and everything read from a link is checked in `src/walls.js`. The order of `TYPES` there is part of every link: only add to the end.
+Build opens a builder (`src/build.js`): tap to add a hold, drag to move it, tap one to change it. The start and finish follow from the holds: lowest to highest, or end to end for a traverse. "Check it" sends the model climber up and estimates a grade. Walls are kept in the browser's own storage. A shared link carries the whole wall after the `#`, so the server never sees it, and everything read from a link is checked in `src/walls.js`. The order of `TYPES` there is part of every link: only add to the end.
 
 ### From a photo
 
@@ -57,6 +57,10 @@ My walls opens a builder (`src/build.js`): tap to add a hold, drag to move it, t
 ### Tilt and volumes
 
 Any hand hold can carry a `tilt` in degrees; `turned` in `src/solve.js` turns its pull, the hand and its shape together. Volumes (`src/volumes.js`) are raised pyramids. Their faces are added to the wall as extra places (`type: 'face'`) that hold by friction alone, holds on them are lifted and turned to match, and the climber's knees, hips and elbows are kept out of them. `node tools/drag.mjs volume` tries them in the browser.
+
+### How the search works
+
+`solve` in `src/solve.js` takes many short looks from scattered guesses, then refines the best ones, first against a wall that gives a little and then against a hard one. Knees, thighs, hips and elbows can't enter the wall or a volume. Every built-in route has to pass this full search from two different starts (`tools/climb.mjs`), and every lesson has to fail the wrong way and work the right way (`test/lessons.test.js`).
 
 ### Tired arms
 
