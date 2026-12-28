@@ -307,13 +307,14 @@ function track(k) { // slides the view with the climber, keeping whatever angle 
 const ropeMat = new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: 0.8 }), rope = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 1, 8), ropeMat), knot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 8), ropeMat); rope.castShadow = true; scene.add(rope, knot);
 function string(o) { if (!anchor) return; const h = o.pelvis, f = rot(o.q.hips, [0, 0.06, 0.13]), a = add(h, f), d = sub(anchor, a), l = Math.hypot(...d); knot.position.set(...a); rope.position.set(...lerp(a, anchor, 0.5)); rope.scale.y = l; rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...mul(d, 1 / l))); }
 
-function size() { const w = innerWidth, h = innerHeight, small = w <= 900, pr = Math.min(devicePixelRatio, quality); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); finish.size(w, h, pr); camera.aspect = w / h; 
+function size() { const vv = visualViewport, cut = vv && vv.scale < 1.01 ? innerHeight - vv.height - vv.offsetTop : 0; document.documentElement.style.setProperty('--cut', (cut > 0 && cut < 80 ? Math.ceil(cut) : 0) + 'px'); // a strip the browser covers without saying so; more than 80 px is a keyboard
+  const w = innerWidth, h = innerHeight, small = w <= 900, pr = Math.min(devicePixelRatio, quality); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); finish.size(w, h, pr); camera.aspect = w / h; 
   if (small) { // fit the wall between the header and the load strip, so no handle ends up under a panel
     panelH = $('#panel').offsetHeight; document.documentElement.style.setProperty('--ph', panelH + 'px'); const top = $('header').getBoundingClientRect().bottom, free = Math.max(160, $('#loads').getBoundingClientRect().top - top), k = Math.max((problem?.climb ? 0.74 : 0.6) * h / free, 0.8 * h / w * 0.46);
     camera.fov = Math.min(85, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * k) * 180 / Math.PI); camera.setViewOffset(w, h, 0, h / 2 - 0.03 * h / k - (top + free / 2), w, h);
   } else { camera.fov = 36; camera.setViewOffset(w, h, -22, 0, w, h); }
   camera.updateProjectionMatrix(); dirty = true; }
-let quality = 2, slow = 0, frames = 0, prev = 0; addEventListener('resize', size); controls.addEventListener('change', () => dirty = true);
+let quality = 2, slow = 0, frames = 0, prev = 0; addEventListener('resize', size); visualViewport?.addEventListener('resize', size); controls.addEventListener('change', () => dirty = true);
 function frame(now) {
   requestAnimationFrame(frame); if (lab.shot) { if (drag) follow(); return; } controls.update(); if (drag) follow(); track(0.07); if (!dirty) { prev = 0; return; } dirty = false;
   if (prev && !lab.shot) { frames++; if (now - prev > 34) slow++; if (frames === 45) { if (slow > 24) { if (quality > 1) { quality = 1; size(); } else finish.mat.uniforms.on.value = 0; } frames = slow = 0; } } prev = now; // step the quality down on a slow machine
