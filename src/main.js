@@ -340,7 +340,7 @@ function layHolds(p, seed) { // puts a wall's holds, rings and labels up
   for (const o of p.volumes ?? []) { const m = volumeMesh(dims(o), o.tilt ?? 0); m.position.set(o.u, o.v, 0); holdsG.add(m); }
   document.documentElement.style.setProperty('--c', p.colour); dirty = true;
 }
-function building(on) { document.documentElement.classList.toggle('building', on); $('#build').hidden = !on; for (const q of ['#panel', '#loads', '#handles']) $(q).hidden = on; if (climber) climber.object.visible = !on && showing === 'skin'; if (muscles) muscles.object.visible = !on && showing === 'muscle'; overlay.g.visible = !on; if (on) { rope.visible = knot.visible = false; $('#result').hidden = $('#live').hidden = true; } }
+function building(on) { if (on) { away_.top = away_.bot = false; panels(); } document.documentElement.classList.toggle('building', on); $('#build').hidden = !on; for (const q of ['#panel', '#loads', '#handles']) $(q).hidden = on; if (climber) climber.object.visible = !on && showing === 'skin'; if (muscles) muscles.object.visible = !on && showing === 'muscle'; overlay.g.visible = !on; if (on) { rope.visible = knot.visible = false; $('#result').hidden = $('#live').hidden = true; } }
 const playable = w => toProblem(w);
 // The straightened photo a wall was made from, shown behind its holds in the builder. Kept small in this browser; it isn't part of a shared link.
 let back = null; const photos = new Map();
@@ -371,7 +371,7 @@ const explainStart = v => v.why === 'reach' ? `The ${NAME[v.limb]} is ${Math.max
 function fromHash() { const m = /^#wall=([\w-]+)$/.exec(location.hash); if (!m) return null; history.replaceState(null, '', location.pathname + location.search); const got = fromLink(m[1]); if (!got) { toast('That wall link is broken'); return null; } const w = walls.same(got) ?? got; walls.save(w); return w; }
 addEventListener('hashchange', () => { if (busy) return; const w = fromHash(); if (w) { if (lesson) endLesson(); open(playable(w)); } });
 function open(i) {
-  if (build.on) build.close(); building(false); backdrop(null); problem = typeof i === 'number' ? PROBLEMS[i] : i; document.documentElement.classList.toggle('dyno', !!problem.dyno); problem.height ??= Math.max(...problem.holds.map(h => h.v)); state = { ...structuredClone(problem.start), nudge: [0, 0, 0], move: problem.climb ? nextMove(problem, problem.start.on) : { ...problem.move } }; sel = problem.sel; kept = null; last = null; run_ = { moves: 0, falls: 0, load: 0, limb: 'LH', going: 'top', used: 0, most: 0, on: 'top', let: null, base: structuredClone(problem.start) }; refuel(); overlay.keep(null); $('#keep').textContent = 'Compare'; $('#result').hidden = true; document.documentElement.style.setProperty('--c', problem.colour);
+  if (build.on) build.close(); building(false); backdrop(null); const was = problem; problem = typeof i === 'number' ? PROBLEMS[i] : i; if (away_.top && problem !== was && !problem.climb) { away_.top = false; panels(); } /* a new lesson: its goal has to be seen */ document.documentElement.classList.toggle('dyno', !!problem.dyno); problem.height ??= Math.max(...problem.holds.map(h => h.v)); state = { ...structuredClone(problem.start), nudge: [0, 0, 0], move: problem.climb ? nextMove(problem, problem.start.on) : { ...problem.move } }; sel = problem.sel; kept = null; last = null; run_ = { moves: 0, falls: 0, load: 0, limb: 'LH', going: 'top', used: 0, most: 0, on: 'top', let: null, base: structuredClone(problem.start) }; refuel(); overlay.keep(null); $('#keep').textContent = 'Compare'; $('#result').hidden = true; document.documentElement.style.setProperty('--c', problem.colour);
   if (problem.mine) lastOpen.mine = problem.id; else lastOpen[problem.climb ? 'climb' : 'lesson'] = i; menu(); if (problem.dyno) { $('#pick').prepend(new Option(problem.name, '')); $('#pick').value = ''; } $('#title').textContent = problem.name; $('#meta').textContent = (problem.climb ? `${problem.grade ? `About ${problem.grade}, ` : ''}${problem.way ? `${(Math.max(...problem.holds.map(h => h.u)) - Math.min(...problem.holds.map(h => h.u))).toFixed(1)} m across` : `${problem.height.toFixed(1)} m`}, ` : '') + `${Math.abs(problem.angle)}° ${steep(problem)}`; $('#goal').textContent = problem.goal; zero();
   layHolds(problem, typeof i === 'number' ? i : 7);
   anchor = problem.rope ? onWall(wallFrame(problem.angle), holdOf('top').u, problem.height + 0.38, 0.16) : null; rope.visible = knot.visible = !!anchor;
@@ -396,8 +396,15 @@ const STEPS = [
   { show: 'RH', say: () => drags() ? 'You are much higher now. Drag your right hand to the top hold again.' : 'You are much higher now. Press Make the move again.', done: () => last?.ok },
   { say: () => 'You did it. High feet give you reach. Next, try more short lessons like this one, or go straight to the climbs.', next: true, end: true },
 ];
+// Hide the panels to give the wall the whole screen. The tutorial needs them, so it brings them back while it runs
+const away_ = { top: false, bot: false };
+function panels() {
+  for (const [k, name] of [['top', 'menu'], ['bot', innerWidth <= 900 ? 'controls' : 'loads']]) { const off = away_[k] && !lesson, b = $('#hide' + k); document.documentElement.classList.toggle('no' + k, off); b.textContent = off ? 'Show ' + name : 'Hide'; b.setAttribute('aria-label', (off ? 'Show ' : 'Hide ') + name); b.setAttribute('aria-expanded', !off); }
+  size();
+}
+for (const k of ['top', 'bot']) $('#hide' + k).onclick = () => { away_[k] = !away_[k]; panels(); };
 function coach() {
-  const s = lesson && STEPS[lesson.i]; $('#coach').hidden = !s; document.documentElement.classList.toggle('coaching', !!s); for (const k of HANDLES) dots[k].classList.toggle('show', !!s && s.show === k); if (!s) { size(); return; }
+  const s = lesson && STEPS[lesson.i]; $('#coach').hidden = !s; document.documentElement.classList.toggle('coaching', !!s); for (const k of HANDLES) dots[k].classList.toggle('show', !!s && s.show === k); panels(); if (!s) return;
   const fell = !$('#result').hidden && failed; const t = fell ? $('#why').hidden ? 'Read what went wrong, then press ' + $('#again').textContent + ' and have another go.' : 'You came off. That is how you learn here: press Why? to see what went wrong.' : s.say();
   if ($('#coach p').textContent !== t) { $('#coach p').textContent = t; size(); } $('#next').hidden = !s.next; $('#next').textContent = s.end ? 'More lessons' : 'Next'; $('#skip').hidden = !!s.end; $('#toclimbs').hidden = !s.end;
 }
@@ -419,7 +426,7 @@ function string(o) { if (!anchor) return; const h = o.pelvis, f = rot(o.q.hips, 
 function size() { const vv = visualViewport, cut = vv && vv.scale < 1.01 ? innerHeight - vv.height - vv.offsetTop : 0; document.documentElement.style.setProperty('--cut', (cut > 0 && cut < 80 ? Math.ceil(cut) : 0) + 'px'); // a strip the browser covers without saying so; more than 80 px is a keyboard
   const w = innerWidth, h = innerHeight, small = w <= 900, pr = Math.min(devicePixelRatio, quality); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); finish.size(w, h, pr); camera.aspect = w / h; 
   if (small) { // fit the wall between the header and the load strip, so no handle ends up under a panel
-    panelH = $(build.on ? '#build' : '#panel').offsetHeight; document.documentElement.style.setProperty('--ph', panelH + (build.on ? 0 : parseFloat(getComputedStyle($('#panel')).bottom) || 0) + 'px'); document.documentElement.style.setProperty('--lh', $('#loads').offsetHeight + 'px'); const top = $('header').getBoundingClientRect().bottom, free = Math.max(160, $(build.on ? '#build' : '#loads').getBoundingClientRect().top - top), k = Math.max((problem?.climb ? 0.74 : 0.6) * h / free, 0.8 * h / w * 0.46);
+    panelH = $(build.on ? '#build' : '#panel').offsetHeight; document.documentElement.style.setProperty('--ph', panelH + (build.on ? 0 : parseFloat(getComputedStyle($('#panel')).bottom) || 0) + 'px'); document.documentElement.style.setProperty('--lh', $('#loads').offsetHeight + 'px'); const top = $('header').getBoundingClientRect().bottom, free = Math.max(160, ($('#hidebot').getAttribute('aria-expanded') === 'true' ? $(build.on ? '#build' : '#loads') : $('#hidebot')).getBoundingClientRect().top - top), k = Math.max((problem?.climb ? 0.74 : 0.6) * h / free, 0.8 * h / w * 0.46);
     camera.fov = Math.min(85, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * k) * 180 / Math.PI); camera.setViewOffset(w, h, 0, h / 2 - 0.03 * h / k - (top + free / 2), w, h);
   } else { camera.fov = 36; camera.setViewOffset(w, h, -22, 0, w, h); }
   camera.updateProjectionMatrix(); dirty = true; }

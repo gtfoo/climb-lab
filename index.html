@@ -13,7 +13,7 @@
 <p id="live" role="status" hidden></p>
 <div id="left">
 <header>
-  <div id="top"><div class="seg" id="kind" role="group" aria-label="Mode"><button data-kind="lesson">Learn</button><button data-kind="climb">Climb</button><button data-kind="mine">Build</button></div><button id="fbopen" class="quiet" hidden>Feedback</button></div>
+  <div id="top"><div class="seg" id="kind" role="group" aria-label="Mode"><button data-kind="lesson">Learn</button><button data-kind="climb">Climb</button><button data-kind="mine">Build</button></div><button id="fbopen" class="quiet" hidden>Feedback</button><button id="hidetop" class="quiet hide" aria-expanded="true">Hide</button></div>
   <div id="bar"><select id="pick" aria-label="Choose a wall"></select><select id="mode" aria-label="How you control the climber"><option value="drag">Drag only</option><option value="buttons">Buttons only</option><option value="both">Drag + buttons</option></select><button id="help" class="quiet"><span>How to play</span><b>Help</b></button></div>
   <div id="mine" hidden><button id="edit" class="quiet">Edit wall</button><button id="share" class="quiet">Copy link</button><button id="snap" class="quiet">From a photo</button></div>
   <h1 id="title"></h1><p id="meta"></p>
@@ -46,6 +46,7 @@
 </section>
 </div>
 <div id="right">
+<button id="hidebot" class="quiet hide" aria-expanded="true">Hide</button>
 <aside id="loads" aria-label="Load on each hold">
   <div class="seg" id="skinseg" role="group" aria-label="Figure"><button data-fig="skin" aria-pressed="true">Climber</button><button data-fig="muscle" aria-pressed="false">Muscles</button></div>
   <h2 id="loadh">Load on each hold</h2><div id="rows"></div>

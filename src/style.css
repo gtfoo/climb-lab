@@ -67,3 +67,11 @@ summary{font-size:15px;font-weight:500;cursor:pointer;min-height:28px}
 @media(max-width:900px) and (max-height:800px){html:not([data-mode=drag]) #panel{bottom:calc(32px + var(--low));max-height:29vh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}html:not([data-mode=drag]) #panel .acts{position:sticky;bottom:0;margin:0 -12px;padding:6px 12px}html:not([data-mode=drag]):not(.building) #credit{left:0;right:0;bottom:0;height:calc(32px + var(--low));padding:3px 12px 0;box-sizing:border-box;background:var(--paper)}}
 /* the dyno trial is all in the drag */
 .dyno #panel>:not(#tools),.dyno #keep{display:none!important}
+.building #energy{display:none!important}
+/* hide the panels: Hide sits at the end of the top row and above the load strip; hidden, each leaves only its Show button. A draining energy bar always stays */
+.hide{background:var(--paper);font-size:13px;padding:4px 9px;min-height:36px;white-space:nowrap}.coaching .hide{display:none}#right .hide{align-self:flex-end}
+.notop #top>:not(#hidetop),.notop #left>:not(header),.notop header>:not(#top):not(#energy),.notop #limit,.nobot #loads{display:none!important}.notop #top{justify-content:flex-end;margin:0}.notop #tank{margin-top:6px}
+@media(min-width:901px){.notop:not(.limited) #left{width:auto;padding:6px}.building #hidebot{display:none}}
+@media(max-width:900px){#hidebot{position:fixed;right:8px;bottom:calc(var(--ph,252px) + var(--lh,56px) + 6px);z-index:1}.nobot #hidebot{bottom:calc(8px + var(--low))}.nobot :is(#panel,#build,#credit){display:none!important}}
+@media(min-width:901px){#top{gap:4px}#top>.quiet{padding:4px 6px}#left #kind button{padding:4px 0;font-size:13px}}
+@media(max-width:375px){#loads{grid-template-columns:112px 1fr;gap:10px}#rows{column-gap:10px}.row{grid-template-columns:1fr 32px;font-size:12px;white-space:nowrap}#loads .seg button{font-size:12px}#credit{font-size:9px}}
