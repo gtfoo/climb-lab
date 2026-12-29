@@ -13,6 +13,7 @@ import { LIMBS, P, poseBody, onWall, wallFrame, bodyAngles, over as pastLimit } 
 import { makeSetup, assess, usage, sit, bulk, tiltOf, HOLDS, fitsTwo, clashes } from './solve.js';
 import { changed, cost, flow, mark, points } from './strength.js';
 import { PAR } from './par.js';
+import { phone, steps } from './install.js';
 import { DYNO, leap, words } from './dyno.js';
 import { judge, NAME, LIMIT, lasts, left, weaker } from './judge.js';
 import { feedback } from './feedback.js';
@@ -353,7 +354,7 @@ el.addEventListener('pointerup', e => release(e), { capture: true }); el.addEven
 
 const steep = p => p.angle > 28 ? 'steep overhang' : p.angle > 14 ? 'overhang' : p.angle > 5 ? 'slight overhang' : p.angle < -3 ? 'slab, leaning away from you' : 'near vertical';
 // Lessons and climbs are separate lists. A tick marks the ones you have done.
-const doneList = () => (keep_.get('done') ?? '').split(' ').filter(Boolean), markDone = () => { const d = doneList(); if (!d.includes(problem.id)) { keep_.set('done', [...d, problem.id].join(' ')); menu(); } };
+const doneList = () => (keep_.get('done') ?? '').split(' ').filter(Boolean), markDone = () => { if (!problem.climb) won = true; const d = doneList(); if (!d.includes(problem.id)) { keep_.set('done', [...d, problem.id].join(' ')); menu(); } };
 function menu() {
   const kind = build.on || problem.mine ? 'mine' : problem.climb ? 'climb' : 'lesson', id = build.on ? build.wall.id : problem.id; $('#mine').hidden = kind !== 'mine' || build.on; for (const b of $('#kind').children) b.setAttribute('aria-pressed', b.dataset.kind === kind);
   if (kind === 'mine') { $('#pick').replaceChildren(...walls.all.map(w => new Option((w.grade ? w.grade + '  ' : '') + w.name + (doneList().includes(w.id) ? '  ✓' : ''), w.id)), new Option('+ New wall', 'new')); $('#pick').value = id; return; } // names are typed by people, so never as HTML
@@ -411,7 +412,7 @@ function open(i) {
   if (problem.mine) lastOpen.mine = problem.id; else lastOpen[problem.climb ? 'climb' : 'lesson'] = i; menu(); if (problem.dyno) { $('#pick').prepend(new Option(problem.name, '')); $('#pick').value = ''; } $('#title').textContent = problem.name; $('#meta').textContent = (problem.climb ? `${problem.grade ? `About ${problem.grade}, ` : ''}${problem.way ? `${(Math.max(...problem.holds.map(h => h.u)) - Math.min(...problem.holds.map(h => h.u))).toFixed(1)} m across` : `${problem.height.toFixed(1)} m`}, ` : '') + `${Math.abs(problem.angle)}° ${steep(problem)}`; $('#goal').textContent = problem.goal; zero();
   layHolds(problem, typeof i === 'number' ? i : 7);
   anchor = problem.rope ? onWall(wallFrame(problem.angle), holdOf('top').u, problem.height + 0.38, 0.16) : null; rope.visible = knot.visible = !!anchor;
-  cur = null; off = false; failed = null; drag = null; setBusy(false); sync(); panels(); return settle().then(() => track(1));
+  cur = null; off = false; failed = null; drag = null; setBusy(false); sync(); panels(); if (problem !== was) setTimeout(offer, 400); return settle().then(() => track(1));
 }
 
 // ---------- drag, buttons or both ----------
@@ -421,6 +422,14 @@ const autoMode = () => keep_.get('mode') ?? (innerWidth <= 900 ? 'drag' : 'both'
 $('#mode').onchange = e => { keep_.set('mode', e.target.value); setMode(e.target.value); if (!build.on) { away_.bot = tucked(); panels(); } };
 
 // ---------- tutorial: play the first wall, one action at a time ----------
+// ---------- put it on the home screen: offered once, on a phone, when moving on from the first lesson passed ----------
+let won = false, installer = null; const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; }); addEventListener('appinstalled', () => { installer = null; keep_.set('offered', '1'); $('#app').close(); });
+function offer() {
+  if (!won || lesson || build.on || lab.shot || keep_.get('offered')) return; const ph = phone({ ua: navigator.userAgent, touch: navigator.maxTouchPoints, app: asApp() }); if (!ph) return;
+  keep_.set('offered', '1'); $('#appsteps').innerHTML = installer ? '' : steps(ph).map(s => `<li>${s}</li>`).join(''); $('#appsteps').hidden = !!installer; $('#appgo').hidden = !installer; $('#appno').textContent = installer ? 'Not now' : 'Close'; $('#app').showModal();
+}
+$('#appgo').onclick = async () => { const i = installer; installer = null; $('#app').close(); await i?.prompt(); }; $('#appno').onclick = () => $('#app').close();
 const FIRST = PROBLEMS.indexOf(LESSONS[0]); let lesson = null; const drags = () => mode !== 'buttons';
 const STEPS = [
   { say: () => fingers ? 'Put two fingers on the wall and drag, to look around the climber.' : 'Drag the wall to look around the climber.', begin: l => l.from = camera.position.toArray(), done: l => Math.hypot(...sub(camera.position.toArray(), l.from)) > 0.35 },

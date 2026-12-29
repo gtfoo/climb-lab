@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Climb Lab</title>
 <meta name="description" content="Work out the beta before you climb: set your feet and hips, and see your centre of gravity and the force on every hold.">
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#17191c"><meta name="apple-mobile-web-app-title" content="Climb Lab">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20C3 10 11 4 19 6s11 11 6 17-20 6-21-3z' fill='%23e8432e'/><circle cx='16' cy='16' r='3' fill='%23fff'/></svg>">
 </head>
 <body>
@@ -62,6 +63,7 @@
 
 <p id="credit">Climber: MakeHuman (CC0). Muscle figure: adapted from <a href="https://lifesciencedb.jp/bp3d/" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, CC BY-SA 2.1 Japan, via <a href="https://www.z-anatomy.com/" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0.</p>
 <dialog id="fb" aria-labelledby="fbh"><form id="fbform"><h2 id="fbh">Send feedback</h2><label for="fbtext">What worked, what looked wrong, what you want next</label><textarea id="fbtext" rows="6"></textarea><input id="fbweb" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p id="fbnote" role="status"></p><div><button id="fbsend" class="go">Send</button><button id="fbsay" type="button" class="quiet" aria-pressed="false">Speak</button><button id="fbclose" type="button" class="quiet">Close</button></div></form></dialog>
+<dialog id="app" aria-labelledby="apph"><h2 id="apph">Enjoying Climb Lab?</h2><p>Put it on your home screen. It opens full screen, like an app, with more room for the wall.</p><ol id="appsteps"></ol><div><button id="appgo" class="go">Install</button><button id="appno" class="quiet">Not now</button></div></dialog>
 <input type="file" id="phfile" accept="image/*" hidden>
 <dialog id="ph" aria-labelledby="phtitle"><div id="phtop"><h2 id="phtitle">Wall from a photo</h2><button id="phclose" class="quiet">Close</button></div>
   <p id="phsay" role="status"></p><div id="phstage"><canvas id="phcv" aria-label="Your photo"></canvas></div>
