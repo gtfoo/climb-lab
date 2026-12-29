@@ -8,6 +8,7 @@ import { loadClimber, loadMuscles } from './figure.js';
 import { Overlay, useColour } from './overlay.js';
 import { PROBLEMS, LESSONS, CLIMBS, holdName, nextMove, forHands } from './problems.js';
 import { findBeta } from './beta.js';
+import { lessonPlan, nextStep, flagSpot, FIRST as HINT, MORE } from './guide.js';
 import { LIMBS, P, poseBody, onWall, wallFrame, bodyAngles, over as pastLimit } from './body.js';
 import { makeSetup, assess, usage, sit, bulk, tiltOf, HOLDS, fitsTwo, clashes } from './solve.js';
 import { changed, cost, flow, mark, points } from './strength.js';
@@ -30,7 +31,7 @@ const fingers = matchMedia('(pointer: coarse)').matches;
 const finish = new Finish(renderer);
 
 let climber, muscles, showing = 'skin', problem, state, holdsG, rings = {}, handRings = {}, labels = [], sel = 'RF', busy = false, dirty = true, kept = null, last = null, cur = null, seq = 0;
-let anchor = null, mode = 'both', panelH = 0; const show = { forces: true, cog: true }, v3 = new THREE.Vector3();
+let anchor = null, mode = 'both', panelH = 0, headH = 0; const show = { forces: true, cog: true }, v3 = new THREE.Vector3();
 
 // ---------- solver in the background ----------
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), waiting = new Map(); let jobId = 0;
@@ -177,7 +178,8 @@ function tell(v, phase) {
     markDone();
   } else { h = HEAD[v.why]; p = v.why === 'tired' ? v.end ? `Your arms gave out after ${Math.round(v.end)} of the ${problem.hang} seconds you had to hang there, so you never got to reach.\n${state.on.LH && state.on.RH ? state.arms === 'bent' ? 'They were bent. Straighten them first, then reach for the top again.' : 'Turn your hips square, so both arms share the work.' : 'You were hanging on one hand. Put the other one back on its hold first.'}` : `Your arms were too tired to finish the reach.` : phase === 'start' ? "You can't hold that position, so you came off before the move." : v.why === 'reach' ? `You couldn't get to ${holdName(holdOf(state.move.to))} from there.` : `You came off going for ${holdName(holdOf(state.move.to))}.`; }
   if (v.why === 'pumped') p = `Your ${v.limb === 'LH' ? 'left' : 'right'} arm had nothing left after ${Math.round(energy.time)} seconds on the wall and ${run_.moves} hand moves.`; grounded = limited() && !v.ok && !SOFT.includes(v.why); if (grounded) p += '\nWith limited energy, a fall means starting again.';
-  score(v.ok); box.querySelector('h2').textContent = h; box.querySelector('p').textContent = p; box.classList.toggle('win', v.ok); $('#why').hidden = v.ok; $('#onward').hidden = !v.ok || problem.climb; $('#onward').textContent = LESSONS.at(-1) === problem ? 'Try a climb' : 'Next lesson'; $('#hint').hidden = true; $('#restart').hidden = v.ok || grounded; $('#again').className = $('#onward').hidden ? 'go' : 'quiet'; $('#again').textContent = grounded ? 'Start over' : unbend(v) ? 'Straighten my arms' : v.ok ? problem.climb ? 'Climb it again' : 'Try another way' : 'Try again'; box.hidden = false;
+  tried(v.ok); if (!v.ok && clue.level && !problem.climb && !grounded) p += '\nTry again, and a hint on the wall will show you ' + (clue.level > 1 ? 'where to go.' : 'what to change.');
+  score(v.ok); box.querySelector('h2').textContent = h; box.querySelector('p').textContent = p; box.classList.toggle('win', v.ok); $('#why').hidden = v.ok; $('#onward').hidden = !v.ok || problem.climb && energy.on; $('#onward').textContent = problem.climb ? 'Try limited energy' : LESSONS.at(-1) === problem ? 'Try a climb' : 'Next lesson'; $('#hint').hidden = v.ok || grounded || !!lesson || !problem.climb || clue.tries < HINT; $('#restart').hidden = v.ok || grounded; $('#again').className = $('#onward').hidden ? 'go' : 'quiet'; $('#again').textContent = grounded ? 'Start over' : unbend(v) ? 'Straighten my arms' : v.ok ? problem.climb ? 'Climb it again' : 'Try another way' : 'Try again'; box.hidden = false;
 }
 function panel(o, use) {
   const rows = $('#rows'); if (!rows.children.length) rows.innerHTML = LIMBS.map(L => `<div class="row" data-l="${L}"><span>${NAME[L][0].toUpperCase() + NAME[L].slice(1)}</span><span class="bar"><i></i><u hidden></u></span><b></b></div>`).join('');
@@ -207,19 +209,23 @@ function sync() {
   document.querySelectorAll('#hand button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.move.limb));
   const hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0)), list = problem.holds.filter(h => (forHands(h) || h.id === state.move.to) && h.id !== state.on[state.move.limb] && (h.id !== state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] || fitsTwo(h)) && (state.move.own && h.id === state.move.to /* dragged there, however far */ || (problem.way ? Math.min(...['LH', 'RH'].map(L => Math.abs(h.u - (holdOf(state.on[L])?.u ?? 9)))) < 1 : Math.abs(h.v - hi) < 1.25))).sort((a, b) => problem.way ? a.u - b.u : a.v - b.v); if (!list.some(h => h.id === state.move.to)) state.move = nextMove(problem, state.on, state.move.limb);
   $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase() + (tiltOf(h) ? ` tilted ${tiltOf(h) > 0 ? 'right' : 'left'}` : '')}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to; for (const l of labels) { const t = l.id === state.move.to; if (!l.foot) { l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : l.tag; l.s.className = t ? 'tgt' : l.id === 'top' ? 'end' : ''; } }
-  if (innerWidth <= 900 && $('#panel').offsetHeight !== panelH) size();
+  document.documentElement.classList.toggle('onway', !!problem.climb && run_?.moves > 0); guide();
+  if (innerWidth <= 900 && ($('#panel').offsetHeight !== panelH || $('header').offsetHeight !== headH)) size();
   for (const [id, r] of Object.entries(rings)) { r.visible = true; r.material.color.set(state.on[sel] === id ? '#ffffff' : '#17191c'); } dirty = true;
 }
 function change(f) { if (busy || build.on) return; if (grounded) return open(problem); energy.clock = true; off = false; setBusy(false); f(); state.nudge = [0, 0, 0]; for (const i of ['nu', 'nv', 'nn']) $('#' + i).value = 0; $('#result').hidden = true; sync(); settle(); }
 function attach(L, id, st = state) { const other = (L[0] === 'L' ? 'R' : 'L') + L[1]; if (L[1] === 'F' && st.on[other] === id) { st.on[other] = null; st.flagAt = null; st.flag = 'side'; } st.on[L] = id; delete st.free?.[L]; }
 const time = s => s === Infinity ? 'as long as you like' : s > 100 ? `about ${Math.round(s / 60)} minutes` : `about ${Math.round(s)} seconds`;
 const elbows = () => start?.v ? start.v.arm / LIMIT.elbow : 0;
-function armsay() { if (!problem.hang) return; const f = elbows(), t = $('#armsay'); t.textContent = `Elbows at ${pct(f)} of their limit. They last ${time(lasts(f))}.`; t.classList.toggle('bad', lasts(f) < problem.hang); }
+function lasting(end, spent = 0) { // how long these arms last, against how long you have to hang
+  const need = problem.hang, ok = end >= need, e = $('#lasts'); e.hidden = false; e.classList.toggle('bad', !ok); e.firstChild.textContent = spent ? `Hanging: ${Math.round(spent)} of ${need} seconds` : ok ? `Your arms last long enough: you need ${need} seconds.` : `Your arms give out after ${Math.round(end)} seconds. You need ${need}.`; e.querySelector('i').style.width = Math.max(0, Math.min(1, end / need) - spent / need) * 100 + '%';
+}
+function armsay() { if (!problem.hang) return; const f = elbows(), t = $('#armsay'); lasting(lasts(f)); t.textContent = `Elbows at ${pct(f)} of their limit. They last ${time(lasts(f))}.`; t.classList.toggle('bad', lasts(f) < problem.hang); }
 $('#arms').onclick = e => e.target.dataset.v && change(() => state.arms = e.target.dataset.v);
 // Some lessons make you hang there first, as you would while working out a move. Returns a verdict if your arms give out before you go.
 async function hang(my) {
   const f = elbows(), end = lasts(f), T = Math.min(problem.hang, end), el = $('#live'); toastId++; el.classList.remove('bad'); el.hidden = false; await glide(start, 300, my);
-  await run(2200, t => { el.textContent = `Working out the move: ${Math.round(T * t)} seconds`; }, my); el.hidden = true; return end < problem.hang ? { ...start.v, ok: false, why: 'tired', limb: weaker(start.o), rest: f, end } : null;
+  await run(2600, t => { el.textContent = `Working out the move: ${Math.round(T * t)} seconds`; lasting(end, T * t || 0.01); }, my); el.hidden = true; return end < problem.hang ? { ...start.v, ok: false, why: 'tired', limb: weaker(start.o), rest: f, end } : null;
 }
 const TOES = ['auto', 'in', 'wall', 'out'], TOE_SAY = { auto: 'turns by itself', in: 'toes in', wall: 'toes at the wall', out: 'toes out' };
 function toe(L, v) { change(() => { state.toes = { ...state.toes, [L]: v === 'auto' ? undefined : v }; }); toast(`${NAME[L].replace(/^./, c => c.toUpperCase())}: ${TOE_SAY[v]}`); }
@@ -240,11 +246,40 @@ const startOver = async () => { while (busy) await wait(50); if (lesson) startLe
 $('#faceon').onclick = () => { const t = controls.target, a = camera.position.clone().sub(t), s = new THREE.Spherical().setFromVector3(a), th = s.theta, ph = s.phi; run(300, k => { s.theta = th * (1 - ease(k)); s.phi = ph + (1.52 - ph) * ease(k); camera.position.copy(controls.target).add(a.setFromSpherical(s)); dirty = true; }); };
 const SAY = c => c.k === 'turn' ? c.to === 'square' ? 'square your hips to the wall' : `turn your ${c.to} hip in to the wall` : c.k === 'off' ? `take your ${NAME[c.L]} off and ${{ side: 'let that leg hang out to the side', back: 'cross that leg behind', inside: 'cross that leg in front' }[c.to]}` : c.k === 'flag' ? { side: 'let your free leg hang out to the side', back: 'cross your free leg behind', inside: 'cross your free leg in front' }[c.to] : `put your ${NAME[c.k]} on ${holdName(holdOf(c.to))}`;
 async function beta() { // tries nearby changes on the model climber until one works
-  const b = $('#hint'), p = $('#result p'), st = structuredClone(off ? good : state), my = seq; b.disabled = true; b.textContent = 'Working it out'; setBusy(true);
-  const attempt = async (s, phase) => { const r = await ask(s, phase, { starts: 2, evals: 900 }), set = makeSetup(problem, s, phase); return judge(solved(r.x, set)); }, got = await findBeta(problem, st, attempt, 45); setBusy(false); b.disabled = false; b.textContent = 'Give me a hint'; if (my !== seq) return;
+  const b = $('#hint'), p = $('#result p'), st = structuredClone(off ? good : state), my = seq; const next = nextMove(problem, st.on); if (last?.why === 'reach' && st.move.own && st.move.to !== next.to) st.move = next; /* they reached for something too far: help with the next hold instead */ b.disabled = true; b.textContent = 'Working it out'; setBusy(true);
+  const attempt = async (s, phase) => { const r = await ask(s, phase, { starts: 2, evals: 900 }), set = makeSetup(problem, s, phase); return judge(solved(r.x, set)); }, got = await findBeta(problem, st, attempt, 45); setBusy(false); b.disabled = false; b.textContent = 'Give me a hint'; if (my !== seq) return; if (got && !grounded) { clue.plan = [...got.plan.map(({ k, to, L }) => ({ k, to, L })), { k: st.move.limb, to: st.move.to }]; clue.level = 2; clue.off = false; return $('#again').click(); } // shown on the wall, one step at a time
   const to = holdName(holdOf(st.move.to)); b.hidden = true; const t = got && got.plan.map(SAY).join(', then '); p.textContent = !got ? `I couldn't find a way to ${to} from here with one or two changes. Try the other hand, or move your feet higher.` : !got.plan.length ? `${to[0].toUpperCase() + to.slice(1)} goes from your last position as it was.` : `Before you reach, ${t}.`;
 }
-$('#hint').onclick = () => { if (problem.climb) return beta(); const h = problem.hints[Math.min(problem.hint ?? 0, problem.hints.length - 1)]; problem.hint = (problem.hint ?? 0) + 1; $('#result p').textContent = h; $('#hint').hidden = problem.hint >= problem.hints.length; };
+$('#hint').onclick = () => { if (busy) return; if (problem.climb) return beta(); clue.level = Math.min(2, clue.level + 1); clue.off = false; if (unbend(last)) { $('#result').hidden = true; guide(); } else $('#again').click(); };
+// ---------- hints on the wall ----------
+// Nothing shows until you have failed a few times. Then the thing to change lights up, and after a few more tries so does the place to put it.
+const clue = { tries: 0, level: 0, plan: null, at: '', off: false }; let mark_ = null; // mark_: the spot on the wall to light up
+const handsOn = () => problem.id + [state.on.LH, state.on.RH];
+function forget() { Object.assign(clue, { tries: 0, level: 0, plan: null, at: '', off: false }); }
+function tried(ok) { if (lesson) return; if (ok) return forget(); const at = problem.climb ? handsOn() : problem.id; if (clue.at !== at) { forget(); clue.at = at; } clue.tries++; if (!problem.climb && problem.hints) { const l = clue.tries >= MORE ? 2 : clue.tries >= HINT ? 1 : 0; if (l > clue.level) { clue.level = l; clue.off = false; } } }
+const Foot = L => `your ${NAME[L]}`;
+function order(c) { // one step in words, for the controls in use
+  const d = drags(), to = c.to && holdOf(c.to), name = to && holdName(to);
+  if (c.k === 'arms') return 'Press Straight under Arms.'; if (c.k === 'turn') return `Press ${{ square: 'Square', left: 'Left in', right: 'Right in' }[c.to]} under Hips.`;
+  if (c.k === 'off' || c.k === 'flag') { const L = c.L ?? (state.on.LF ? 'RF' : 'LF'), where = c.to === 'side' ? 'out to' : 'across to'; return d ? `Drag ${Foot(L)} ${where} the yellow ring and let it hang.` : (state.on[L] ? `Take ${Foot(L)} off, then press ` : 'Press ') + `${{ side: 'To the side', back: 'Behind', inside: 'In front' }[c.to]} under Free leg.`; }
+  if (c.k[1] === 'F') return d ? `Drag ${Foot(c.k)} to ${name}.` : `Press ${NAME[c.k].replace(/^./, a => a.toUpperCase())}, then tap ${name} on the wall.`;
+  if (state.on[c.k] === null) return `Put your ${NAME[c.k]} back on ${name}.`; return d ? `Now reach: drag your ${NAME[c.k]} to ${name}.` : `Now reach: choose ${NAME[c.k].replace(/^./, a => a.toUpperCase())}, then press Make the move.`;
+}
+function guide() {
+  if (clue.plan && clue.at !== handsOn() && problem.climb) forget(); // moved on: that hint is used up
+  const on = clue.level && !clue.off && !lesson && !build.on && !off && $('#result').hidden, plan = on && (problem.climb ? clue.plan : lessonPlan(problem, state)), c = plan ? nextStep(plan, state) : null, two = clue.level > 1, had = !$('#clue').hidden; mark_ = null; $('#clue').hidden = !c; document.documentElement.classList.toggle('clued', !!c);
+  for (const e of document.querySelectorAll('#panel .lit')) e.classList.remove('lit'); if (!lesson) for (const k of HANDLES) dots[k].classList.remove('show');
+  if (c) {
+    const L = c.k === 'off' ? c.L : c.k === 'flag' ? state.on.LF ? 'RF' : 'LF' : c.k, w = wallFrame(problem.angle), t = holdOf(c.to), stand = L[1] === 'F' && holdOf(state.on[L === 'LF' ? 'RF' : 'LF']), last_ = plan.at(-1) === c, reaching = L[1] === 'H';
+    $('#clue p').textContent = two || last_ && !problem.climb && plan.length > 1 ? order(c) : problem.hints[Math.min(1, problem.hints.length - 1)];
+    if (L.length === 2) { dots[L].classList.add('show'); if (two) { if (t) mark_ = onWall(w, t.u, t.v, 0.05); else if (stand) mark_ = onWall(w, ...flagSpot(L, c.to, stand), 0.05); } }
+    const box = c.k === 'arms' ? '#arms' : c.k === 'turn' ? '#turn' : (c.k === 'off' || c.k === 'flag') && !drags() ? '#flag' : reaching && !drags() ? '#hand' : null, e = box && $(two ? `${box} [data-v=${c.k === 'LH' || c.k === 'RH' ? c.k : c.to}]` : box);
+    if (e) { e.classList.add('lit'); if (away_.bot) { away_.bot = false; panels(); } }
+  }
+  dirty = true; if (had !== !!c) size();
+}
+$('#noclue').onclick = () => { clue.off = true; guide(); };
+new MutationObserver(() => guide()).observe($('#result'), { attributes: true, attributeFilter: ['hidden'] });
 $('#keep').onclick = () => { kept = kept ? null : { o: structuredClone(cur.o), use: cur.use }; overlay.keep(kept?.o); $('#keep').textContent = kept ? 'Clear' : 'Compare'; panel(cur.o, cur.use); dirty = true; };
 $('#tf').onchange = e => { show.forces = e.target.checked; draw(cur.x, cur.set); }; $('#tc').onchange = e => { show.cog = e.target.checked; draw(cur.x, cur.set); };
 let wanted = showing, muscleJob = null; // one load, however often the button is pressed; the last button pressed wins
@@ -254,6 +289,7 @@ const ray = new THREE.Raycaster(), down = {}; renderer.domElement.addEventListen
 // The grabbed part follows the pointer at once; the rest of the body is re-solved in the background and eased in.
 const HANDLES = ['LH', 'RH', 'LF', 'RF', 'hips'], SNAP = 0.13, plane = new THREE.Plane(), hitP = new THREE.Vector3(), dots = {};
 for (const k of HANDLES) { const d = dots[k] = document.createElement('i'); d.className = 'grab ' + (k === 'hips' ? 'hips' : ''); $('#handles').append(d); }
+const aimDot = document.createElement('i'); aimDot.className = 'aim-at'; aimDot.hidden = true; $('#handles').append(aimDot);
 const handleAt = k => k === 'hips' ? cur.o.com : k[1] === 'H' ? cur.set[k].p : cur.o['toe' + k[0]];
 const toScreen = p => { v3.set(...p).project(camera); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; };
 function grabbed(e) { if (build.on || mode === 'buttons' || !cur || busy || off || cur.set.phase === 'reach') return null; const R = e.pointerType === 'mouse' ? 30 : 60; let best = null; for (const k of HANDLES) { const [x, y] = toScreen(handleAt(k)), d = Math.hypot(x - e.clientX, y - e.clientY) + (k === 'hips' ? 6 : 0); if (d < R && (!best || d < best.d)) best = { k, d, off: [x - e.clientX, y - e.clientY] }; } return best; }
@@ -327,7 +363,7 @@ function menu() {
 // the button shows only where the server can receive it: the deploy sets VITE_FEEDBACK when the repository variable FEEDBACK is 1
 if (import.meta.env.DEV || import.meta.env.VITE_FEEDBACK) feedback(() => `${problem?.climb ? problem.grade + ' ' : ''}${problem?.name}, ${mode}, ${innerWidth}x${innerHeight}`);
 const lastOpen = {}; $('#kind').onclick = e => { const k = e.target.dataset.kind; if (!k || busy || k === (build.on || problem.mine ? 'mine' : problem.climb ? 'climb' : 'lesson')) return; if (lesson) endLesson(); if (k === 'mine') { const w = walls.get(lastOpen.mine) ?? walls.all.at(-1); return w ? editWall(w) : newWall(); } const d = doneList(), l = k === 'climb' ? CLIMBS : LESSONS; open(lastOpen[k] ?? PROBLEMS.indexOf(l.find(p => !d.includes(p.id)) ?? l[0])); };
-$('#onward').onclick = () => { if (busy) return; const n = LESSONS[LESSONS.indexOf(problem) + 1] ?? CLIMBS[0]; open(PROBLEMS.indexOf(n)); };
+$('#onward').onclick = () => { if (busy) return; if (problem.climb) return $('#limit [data-v="1"]').click(); const n = LESSONS[LESSONS.indexOf(problem) + 1] ?? CLIMBS[0]; open(PROBLEMS.indexOf(n)); };
 $('#pick').onchange = e => { const v = e.target.value; if (!busy && v === 'new') return newWall(); if (!busy && walls.get(v)) return build.on ? editWall(walls.get(v)) : open(playable(walls.get(v))); if (busy && problem.mine) return menu(); if (busy) e.target.value = PROBLEMS.indexOf(problem); else open(+v); };
 // ---------- your own walls ----------
 const keep_ = { get(k) { try { return localStorage.getItem('climb-lab.' + k); } catch { return null; } }, drop(k) { try { localStorage.removeItem('climb-lab.' + k); } catch { /* nothing kept */ } }, set(k, v) { try { localStorage.setItem('climb-lab.' + k, v); } catch { /* private browsing: just not remembered */ } } };
@@ -340,7 +376,7 @@ function layHolds(p, seed) { // puts a wall's holds, rings and labels up
   for (const o of p.volumes ?? []) { const m = volumeMesh(dims(o), o.tilt ?? 0); m.position.set(o.u, o.v, 0); holdsG.add(m); }
   document.documentElement.style.setProperty('--c', p.colour); dirty = true;
 }
-function building(on) { if (on) { away_.top = away_.bot = false; panels(); } document.documentElement.classList.toggle('building', on); $('#build').hidden = !on; for (const q of ['#panel', '#loads', '#handles']) $(q).hidden = on; if (climber) climber.object.visible = !on && showing === 'skin'; if (muscles) muscles.object.visible = !on && showing === 'muscle'; overlay.g.visible = !on; if (on) { rope.visible = knot.visible = false; $('#result').hidden = $('#live').hidden = true; } }
+let away0 = null; function building(on) { if (on) { away0 ??= { ...away_ }; away_.top = away_.bot = false; panels(); } else if (away0) { Object.assign(away_, away0); away0 = null; panels(); } /* the builder starts with its tools out, then the panels go back to how you had them */ document.documentElement.classList.toggle('building', on); $('#build').hidden = !on; for (const q of ['#panel', '#loads', '#handles']) $(q).hidden = on; if (climber) climber.object.visible = !on && showing === 'skin'; if (muscles) muscles.object.visible = !on && showing === 'muscle'; overlay.g.visible = !on; if (on) { rope.visible = knot.visible = false; $('#result').hidden = $('#live').hidden = true; } }
 const playable = w => toProblem(w);
 // The straightened photo a wall was made from, shown behind its holds in the builder. Kept small in this browser; it isn't part of a shared link.
 let back = null; const photos = new Map();
@@ -371,18 +407,18 @@ const explainStart = v => v.why === 'reach' ? `The ${NAME[v.limb]} is ${Math.max
 function fromHash() { const m = /^#wall=([\w-]+)$/.exec(location.hash); if (!m) return null; history.replaceState(null, '', location.pathname + location.search); const got = fromLink(m[1]); if (!got) { toast('That wall link is broken'); return null; } const w = walls.same(got) ?? got; walls.save(w); return w; }
 addEventListener('hashchange', () => { if (busy) return; const w = fromHash(); if (w) { if (lesson) endLesson(); open(playable(w)); } });
 function open(i) {
-  if (build.on) build.close(); building(false); backdrop(null); const was = problem; problem = typeof i === 'number' ? PROBLEMS[i] : i; if (away_.top && problem !== was && !problem.climb) { away_.top = false; panels(); } /* a new lesson: its goal has to be seen */ document.documentElement.classList.toggle('dyno', !!problem.dyno); problem.height ??= Math.max(...problem.holds.map(h => h.v)); state = { ...structuredClone(problem.start), nudge: [0, 0, 0], move: problem.climb ? nextMove(problem, problem.start.on) : { ...problem.move } }; sel = problem.sel; kept = null; last = null; run_ = { moves: 0, falls: 0, load: 0, limb: 'LH', going: 'top', used: 0, most: 0, on: 'top', let: null, base: structuredClone(problem.start) }; refuel(); overlay.keep(null); $('#keep').textContent = 'Compare'; $('#result').hidden = true; document.documentElement.style.setProperty('--c', problem.colour);
+  if (build.on) build.close(); building(false); backdrop(null); const was = problem; $('#lasts').hidden = true; problem = typeof i === 'number' ? PROBLEMS[i] : i; if (away_.top && problem !== was && !problem.climb) { away_.top = false; panels(); } /* a new lesson: its goal has to be seen */ document.documentElement.classList.toggle('dyno', !!problem.dyno); problem.height ??= Math.max(...problem.holds.map(h => h.v)); state = { ...structuredClone(problem.start), nudge: [0, 0, 0], move: problem.climb ? nextMove(problem, problem.start.on) : { ...problem.move } }; sel = problem.sel; kept = null; last = null; run_ = { moves: 0, falls: 0, load: 0, limb: 'LH', going: 'top', used: 0, most: 0, on: 'top', let: null, base: structuredClone(problem.start) }; refuel(); overlay.keep(null); $('#keep').textContent = 'Compare'; $('#result').hidden = true; document.documentElement.style.setProperty('--c', problem.colour);
   if (problem.mine) lastOpen.mine = problem.id; else lastOpen[problem.climb ? 'climb' : 'lesson'] = i; menu(); if (problem.dyno) { $('#pick').prepend(new Option(problem.name, '')); $('#pick').value = ''; } $('#title').textContent = problem.name; $('#meta').textContent = (problem.climb ? `${problem.grade ? `About ${problem.grade}, ` : ''}${problem.way ? `${(Math.max(...problem.holds.map(h => h.u)) - Math.min(...problem.holds.map(h => h.u))).toFixed(1)} m across` : `${problem.height.toFixed(1)} m`}, ` : '') + `${Math.abs(problem.angle)}° ${steep(problem)}`; $('#goal').textContent = problem.goal; zero();
   layHolds(problem, typeof i === 'number' ? i : 7);
   anchor = problem.rope ? onWall(wallFrame(problem.angle), holdOf('top').u, problem.height + 0.38, 0.16) : null; rope.visible = knot.visible = !!anchor;
-  cur = null; off = false; failed = null; drag = null; setBusy(false); sync(); size(); return settle().then(() => track(1));
+  cur = null; off = false; failed = null; drag = null; setBusy(false); sync(); panels(); return settle().then(() => track(1));
 }
 
 // ---------- drag, buttons or both ----------
 const LOOK = fingers ? 'Two fingers turn the view.' : 'Drag the wall to look around.';
 function setMode(m) { mode = m; $('#tip').textContent = m === 'drag' ? 'Drag a hand, a foot or the hips. Tap a foot to turn its toes. ' + LOOK : 'Drag a hand, a foot or the hips. ' + LOOK; document.documentElement.dataset.mode = m; $('#mode').value = m; if (problem) { sync(); size(); } if (lesson) coach(); }
 const autoMode = () => keep_.get('mode') ?? (innerWidth <= 900 ? 'drag' : 'both');
-$('#mode').onchange = e => { keep_.set('mode', e.target.value); setMode(e.target.value); };
+$('#mode').onchange = e => { keep_.set('mode', e.target.value); setMode(e.target.value); if (!build.on) { away_.bot = tucked(); panels(); } };
 
 // ---------- tutorial: play the first wall, one action at a time ----------
 const FIRST = PROBLEMS.indexOf(LESSONS[0]); let lesson = null; const drags = () => mode !== 'buttons';
@@ -400,9 +436,13 @@ const STEPS = [
 const away_ = { top: false, bot: false };
 function panels() {
   for (const [k, name] of [['top', 'menu'], ['bot', innerWidth <= 900 ? 'controls' : 'loads']]) { const off = away_[k] && !lesson, b = $('#hide' + k); document.documentElement.classList.toggle('no' + k, off); b.textContent = off ? 'Show ' + name : 'Hide'; b.setAttribute('aria-label', (off ? 'Show ' : 'Hide ') + name); b.setAttribute('aria-expanded', !off); }
-  size();
+  beckon(); size();
 }
-for (const k of ['top', 'bot']) $('#hide' + k).onclick = () => { away_[k] = !away_[k]; panels(); };
+const beckon = () => $('#hidebot').classList.toggle('beckon', !!away_.bot && !lesson && !build.on && !problem?.climb && !!problem && ['long-arms', 'hip-turn', 'hip-left', 'stay-square'].includes(problem.id)); // these lessons are solved with a button in the panel, so point to where it is
+const tucked = () => innerWidth <= 900 && mode === 'drag' && keep_.get('bot') !== '1'; // on phones the bottom panel starts hidden, unless the buttons in it are how you play or you opened it last time
+const numbers = on => { document.documentElement.classList.toggle('fewer', !on); $('#nums').setAttribute('aria-pressed', on); };
+$('#nums').onclick = () => { const on = $('#nums').getAttribute('aria-pressed') !== 'true'; keep_.set('nums', on ? '1' : ''); numbers(on); size(); };
+for (const k of ['top', 'bot']) $('#hide' + k).onclick = () => { away_[k] = !away_[k]; if (k === 'bot' && innerWidth <= 900 && !build.on) keep_.set('bot', away_.bot ? '' : '1'); panels(); };
 function coach() {
   const s = lesson && STEPS[lesson.i]; $('#coach').hidden = !s; document.documentElement.classList.toggle('coaching', !!s); for (const k of HANDLES) dots[k].classList.toggle('show', !!s && s.show === k); panels(); if (!s) return;
   const fell = !$('#result').hidden && failed; const t = fell ? $('#why').hidden ? 'Read what went wrong, then press ' + $('#again').textContent + ' and have another go.' : 'You came off. That is how you learn here: press Why? to see what went wrong.' : s.say();
@@ -426,7 +466,7 @@ function string(o) { if (!anchor) return; const h = o.pelvis, f = rot(o.q.hips, 
 function size() { const vv = visualViewport, cut = vv && vv.scale < 1.01 ? innerHeight - vv.height - vv.offsetTop : 0; document.documentElement.style.setProperty('--cut', (cut > 0 && cut < 80 ? Math.ceil(cut) : 0) + 'px'); // a strip the browser covers without saying so; more than 80 px is a keyboard
   const w = innerWidth, h = innerHeight, small = w <= 900, pr = Math.min(devicePixelRatio, quality); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); finish.size(w, h, pr); camera.aspect = w / h; 
   if (small) { // fit the wall between the header and the load strip, so no handle ends up under a panel
-    panelH = $(build.on ? '#build' : '#panel').offsetHeight; document.documentElement.style.setProperty('--ph', panelH + (build.on ? 0 : parseFloat(getComputedStyle($('#panel')).bottom) || 0) + 'px'); document.documentElement.style.setProperty('--lh', $('#loads').offsetHeight + 'px'); const top = $('header').getBoundingClientRect().bottom, free = Math.max(160, ($('#hidebot').getAttribute('aria-expanded') === 'true' ? $(build.on ? '#build' : '#loads') : $('#hidebot')).getBoundingClientRect().top - top), k = Math.max((problem?.climb ? 0.74 : 0.6) * h / free, 0.8 * h / w * 0.46);
+    panelH = $(build.on ? '#build' : '#panel').offsetHeight; headH = $('header').offsetHeight; document.documentElement.style.setProperty('--ph', panelH + (build.on ? 0 : parseFloat(getComputedStyle($('#panel')).bottom) || 0) + 'px'); document.documentElement.style.setProperty('--lh', $('#loads').offsetHeight + 'px'); const top = $('header').getBoundingClientRect().bottom, free = Math.max(160, ($('#hidebot').getAttribute('aria-expanded') === 'true' ? $(build.on ? '#build' : $('#loads').offsetHeight ? '#loads' : '#panel') : $('#hidebot')).getBoundingClientRect().top - top), k = Math.max((problem?.climb ? 0.74 : 0.6) * h / free, 0.8 * h / w * 0.46);
     camera.fov = Math.min(85, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * k) * 180 / Math.PI); camera.setViewOffset(w, h, 0, h / 2 - 0.03 * h / k - (top + free / 2), w, h);
   } else { camera.fov = 36; camera.setViewOffset(w, h, -22, 0, w, h); }
   camera.updateProjectionMatrix(); dirty = true; }
@@ -442,11 +482,12 @@ function frame0() {
   const at = camera.position.clone(), t = controls.target; if (at.y < FLOOR) camera.position.sub(t).multiplyScalar((t.y - FLOOR) / (t.y - at.y)).add(t);
   finish.render(scene, over, camera); camera.position.copy(at);
   const can = cur && !build.on && !busy && !off && cur.set.phase !== 'reach'; for (const k of HANDLES) { const d = dots[k]; d.hidden = !can; if (can) { const [x, y] = toScreen(handleAt(k)); d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(var(--s,1))`; } }
+  aimDot.hidden = !mark_ || !can; if (mark_ && can) { const [x, y] = toScreen(mark_); aimDot.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }
   $('#faceon').disabled = Math.abs(controls.getAzimuthalAngle()) < 0.05; const away = camera.position.distanceTo(t); $('#handles').style.setProperty('--s', Math.max(0.5, Math.min(1, 6 / away))); $('#labels').classList.toggle('far', away > 8.5); // zoomed out: only the labels that matter
   for (const l of labels) { v3.copy(l.p).applyMatrix4(gym.wall.matrixWorld).project(camera); l.s.style.transform = `translate(${(v3.x + 1) / 2 * innerWidth}px,${(1 - v3.y) / 2 * innerHeight}px) translateY(-50%)`; }
 }
 export const lab = window.lab = { PROBLEMS, walls, build, photo, wall: gym.wall, get problem() { return problem; }, scene, frame0, sunk: () => sunk(cur.o), get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return climber; }, poseBody, get cur() { return cur; }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
 if (lab.shot) { quality = 1; gym.sun.shadow.mapSize.set(1024, 1024); finish.rt.samples = 0; $('#load').remove(); }
 controls.target.set(0, 1.32, 0.35); camera.position.set(fingers ? 0.5 : 1.45, 1.9, 4.7); controls.update(); size(); // nearly face on for fingers, so a limb lands where it looks as if it will
-try { climber = await loadClimber(); scene.add(climber.object); worker.postMessage({ m: climber.m }); setMode(autoMode()); energy.on = !!keep_.get('energy'); const sent = fromHash(); await open(new URLSearchParams(location.search).has('dyno') ? DYNO : sent ? playable(sent) : Math.max(0, PROBLEMS.indexOf(LESSONS.find(p => !doneList().includes(p.id)) ?? LESSONS[0]))); /* the first lesson you haven't done */ if (!sent && !problem.dyno && !lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }
+try { climber = await loadClimber(); scene.add(climber.object); worker.postMessage({ m: climber.m }); setMode(autoMode()); away_.bot = tucked(); numbers(keep_.get('nums') === '1'); energy.on = !!keep_.get('energy'); const sent = fromHash(); await open(new URLSearchParams(location.search).has('dyno') ? DYNO : sent ? playable(sent) : Math.max(0, PROBLEMS.indexOf(LESSONS.find(p => !doneList().includes(p.id)) ?? LESSONS[0]))); /* the first lesson you haven't done */ if (!sent && !problem.dyno && !lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }
 catch (e) { console.error(e); $('#load p').textContent = 'The climber did not load. Reload the page to try again.'; }

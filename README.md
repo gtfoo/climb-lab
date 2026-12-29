@@ -72,6 +72,10 @@ After changing a built-in wall or the physics, run `node tools/par.mjs` to redo 
 
 Open the page with `?dyno`. Pull the hips down, flick them up toward the hold and let go. `src/dyno.js` works out the jump: how far the legs push, the take-off speed, the flight under gravity, and whether the hands arrive slowly enough for the hold to stop you. It isn't linked from the page yet.
 
+### Hints
+
+Nothing helps you at first. After three failed tries in a lesson the part to change lights up, and after five so does the place to put it, one step at a time (`src/guide.js`). On a climb, three falls from the same holds bring up a hint button that works out the next move and shows it on the wall.
+
 ### Tired arms
 
 A lesson with `hang` makes the climber hold still for that many seconds first. `lasts` and `left` in `src/judge.js` turn elbow effort into endurance with Rohmert's curve.

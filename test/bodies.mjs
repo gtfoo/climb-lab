@@ -1,0 +1,4 @@
+// Shared by the body-lessons-*.test.js files, which are split up so they can run side by side.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { LESSONS } from '../src/problems.js'; import { LIMIT } from '../src/judge.js'; import { bodyAngles, over } from '../src/body.js'; import { positions, check } from '../tools/audit.mjs';
+const past = s => Math.max(...bodyAngles(s.o).filter(b => !b[1] || s.set.contacts.some(c => c.id === b[1])).map(over));
+export const bodyTest = (part, parts) => { for (const p of LESSONS.filter((_, i) => i % parts === part)) test(`${p.id}: accepted positions are humanly ordinary`, () => { let i = 0; for (const q of positions(p)) { if (i++ % 3) continue; const { s, j } = check(p, q); if (j.ok) assert.ok(past(s) <= LIMIT.body, `${past(s).toFixed(0)} degrees past, ${JSON.stringify(q)}`); } }); };

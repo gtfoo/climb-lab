@@ -18,6 +18,8 @@
   <div id="mine" hidden><button id="edit" class="quiet">Edit wall</button><button id="share" class="quiet">Copy link</button><button id="snap" class="quiet">From a photo</button></div>
   <h1 id="title"></h1><p id="meta"></p>
   <div id="energy" hidden><div class="seg" id="limit" role="group" aria-label="Energy"><button data-v="">Unlimited energy</button><button data-v="1">Limited energy</button></div><div id="tank" hidden><span>Left arm</span><span class="bar" data-a="L"><i></i></span><span>Right arm</span><span class="bar" data-a="R"><i></i></span></div></div><p id="goal"></p><p id="tip">Drag a hand, a foot or the hips. Drag the wall to look around.</p>
+  <div id="lasts" hidden><p></p><span class="bar"><i></i></span></div>
+  <div id="clue" role="status" aria-live="polite" hidden><p></p><button id="noclue">Hide hint</button></div>
   <div id="coach" role="status" aria-live="polite" hidden><p></p><div><button id="next" class="go">Next</button><button id="toclimbs" class="quiet" hidden>Go to the climbs</button><button id="skip">Skip tutorial</button></div></div>
 </header>
 <section id="build" aria-label="Wall builder" hidden>
@@ -34,7 +36,7 @@
   <div class="line"><button id="bphoto" class="plain">From a photo</button><button id="blink" class="plain">Copy link</button><button id="bdelete" class="plain">Delete wall</button></div>
 </section>
 <section id="panel" aria-label="Your position">
-  <div id="tools"><button id="over" class="quiet">Start over</button><button id="faceon" class="quiet" disabled>Face the wall</button><button id="keep" class="quiet">Compare</button></div>
+  <div id="tools"><button id="over" class="quiet">Start over</button><button id="faceon" class="quiet" disabled>Face the wall</button><button id="keep" class="quiet">Compare</button><button id="nums" class="quiet" aria-pressed="false">Loads</button></div>
   <fieldset id="feetset"><legend>Feet</legend><div id="feet"></div></fieldset>
   <fieldset id="toeset"><legend>Toes</legend><div class="seg" id="toe"><button data-v="auto">Auto</button><button data-v="in">In</button><button data-v="wall">At wall</button><button data-v="out">Out</button></div></fieldset>
   <fieldset id="armset" hidden><legend>Arms</legend><div class="seg" id="arms"><button data-v="straight">Straight</button><button data-v="bent">Bent</button></div><p id="armsay"></p></fieldset>

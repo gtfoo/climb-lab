@@ -1,8 +1,8 @@
 import { faces } from './volumes.js';
 export const PROBLEMS = [
-  { id: 'barn-door', order: 8, name: 'Flag to stop a swing', angle: 4, colour: '#e8432e', move: { limb: 'LH', to: 'top' }, sel: 'LF', eye: 1.32,
-    goal: 'Reach the top hold with your left hand. Your right hand is on a sidepull. Set your feet and hips first.',
-    learn: 'This swing is called a barn door. Flagging, which means hanging a free leg out as a counterweight, stops it.',
+  { id: 'barn-door', order: 8, name: 'Flag: balance with a leg', angle: 4, colour: '#e8432e', move: { limb: 'LH', to: 'top' }, sel: 'LF', eye: 1.32,
+    goal: 'Reach the top hold with your left hand. When it lets go you will swing open like a door. A free leg can stop that. Where should it go?',
+    learn: 'That was flagging: one foot stays on, and the free leg hangs out or crosses over to balance you. It stops the swing, which climbers call a barn door.',
     hints: ['Your left foot is too low to reach from. Take it off, then decide where that leg should go.', 'With only your right hand and right foot on, your weight needs to move to the right. Which way should your free leg point?', 'Cross your left leg behind or in front. Or put your left foot on hold 1 and let your right leg hang out to the side.'],
     holds: [ { id: 'a', type: 'crimp', u: -0.12, v: 1.72 }, { id: 'b', type: 'sideR', u: 0.24, v: 1.86 }, { id: 'f1', type: 'foot', u: 0.14, v: 0.62 }, { id: 'f2', type: 'foot', u: -0.50, v: 0.12 }, { id: 'top', type: 'jug', u: -0.10, v: 2.55 } ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f2', RF: 'f1' }, turn: 'square', flag: 'side' } },
@@ -63,7 +63,7 @@ PROBLEMS.push(
     holds: [ { id: 'a', type: 'jug', u: -0.18, v: 1.62 }, { id: 'b', type: 'jug', u: 0.20, v: 1.70 }, { id: 'f1', type: 'foot', u: -0.24, v: 0.30 }, { id: 'f2', type: 'foot', u: 0.24, v: 0.34 }, { id: 'f3', type: 'foot', u: -0.28, v: 1.00 }, { id: 'f4', type: 'foot', u: 0.30, v: 1.10 }, { id: 'top', type: 'jug', u: 0.22, v: 2.80 } ],
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } },
   { id: 'long-arms', order: 2, name: 'Hang on straight arms', angle: 30, colour: '#d2553f', hang: 50, move: { limb: 'RH', to: 'top' }, sel: 'LF', eye: 1.5,
-    goal: 'When you reach for the top, you first hang here for 50 seconds, as if working out the move. Your arms start bent, and bent arms burn out before that. Press Straight under Arms, then reach.',
+    goal: 'You have to hang here for 50 seconds before you reach the top. Bent arms burn out sooner. Can you make them last?',
     learn: 'Rest on straight arms, so your bones hold you and not your muscles. Then stand up with your legs to reach.',
     hints: ['Look at the time under Arms. It shows how long your elbows can hold this position.', 'A bent elbow works about twice as hard as a straight one, on the very same holds.', 'Choose Straight under Arms, with your hips square, then reach.'],
     holds: [ { id: 'a', type: 'jug', u: -0.18, v: 1.80 }, { id: 'b', type: 'jug', u: 0.20, v: 1.80 }, { id: 'f1', type: 'foot', u: -0.25, v: 0.55 }, { id: 'f2', type: 'foot', u: 0.25, v: 0.60 }, { id: 'top', type: 'jug', u: 0.10, v: 2.65 } ],
