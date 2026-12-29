@@ -10,7 +10,7 @@ import { sub, mul, cross, rot, qmul, qinv, qaxis, norm, add } from './vec.js';
 
 const D = Math.PI / 180;
 // finger bend at each knuckle, then the thumb: tucked in toward the fingers, bent
-const GRIP = { jug: [64, 68, 34, 34, 30], crimp: [20, 76, 6, 46, 24], sloper: [16, 22, 14, 18, 12], rest: [18, 28, 16, 14, 14], pinch: [34, 58, 30, 66, 30], pocket: [14, 58, 30, 40, 40], under: [38, 62, 30, 20, 20] }, TUCKED = [72, 86, 48]; // a pocket takes the middle two fingers; the others fold away
+const GRIP = { jug: [64, 68, 34, 34, 30], crimp: [20, 76, 6, 46, 24], sloper: [16, 22, 14, 18, 12], rest: [18, 28, 16, 14, 14], pinch: [34, 58, 30, 66, 30], pocket: [14, 58, 30, 40, 40], under: [38, 62, 30, 20, 20], mono: [14, 58, 30, 40, 40] }, TUCKED = [72, 86, 48]; // a pocket takes the middle two fingers; the others fold away
 
 export class Figure {
   constructor(object, roles, nodes, m, scale = 1, base = { q: [0, 0, 0, 1], p: [0, 0, 0], s: 1 }) { this.base = base; this.object = object; this.roles = roles; this.m = m; this.scale = scale; this.nodes = nodes; // [{bone, parent, pos, quat}] parents first
@@ -23,7 +23,7 @@ export class Figure {
       set(r.clav, o.q['clav' + s]); two(r.upper, o.q['upper' + s]); if (r.fore.length > 1) two(r.fore, o.q['fore' + s]); else set(r.fore[0], o.q['fore' + s][0]);
       const qh = o.q['hand' + s]; set(r.hand, qh); two(r.thigh, o.q['thigh' + s]); r.shin.forEach(n => set(n, o.q['shin' + s])); set(r.foot, o.q['foot' + s]);
       const ax = cross(g.finger, g.palmN), H = o.set[s + 'H'], a = GRIP[H.grip] ?? GRIP.rest, b = GRIP.rest, c = H.close ?? 1;
-      r.fingers.forEach((f, k) => { let t = 0; const g_ = H.grip === 'pocket' && (k === 0 || k === 3) ? TUCKED : a; f.forEach((n, i) => { t += (b[i] + (g_[i] - b[i]) * c) * (1 + (k - 1) * 0.05); set(n, qmul(qh, qaxis(ax, t * D))); }); });
+      r.fingers.forEach((f, k) => { let t = 0; const g_ = H.grip === 'pocket' && (k === 0 || k === 3) || H.grip === 'mono' && k !== 1 ? TUCKED : a; f.forEach((n, i) => { t += (b[i] + (g_[i] - b[i]) * c) * (1 + (k - 1) * 0.05); set(n, qmul(qh, qaxis(ax, t * D))); }); });
       const tuck = norm(cross(sub(m.j['index' + s], m.j['pinky' + s]), g.finger)), mix = i => (b[i] + (a[i] - b[i]) * c) * D; let t = 0; r.thumb.forEach((n, i) => { t += mix(4) * [0.4, 0.8, 1][i]; set(n, qmul(qh, qmul(qaxis(tuck, mix(3) * [0.7, 1, 1][i]), qaxis(ax, t)))); });
     }
     const world = this.world ??= []; // rotation added to each bone's rest pose

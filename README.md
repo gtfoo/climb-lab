@@ -54,9 +54,11 @@ Build opens a builder (`src/build.js`): tap to add a hold, drag to move it, tap 
 
 `src/photo.js` (the screen) and `src/spot.js` (the image maths). You mark four corners of a flat section (the crux, say; it can be anywhere up the wall) and its height; the picture is straightened, holds matching a tapped colour are found, and the builder opens with the photo behind them. It runs in the browser and the photo is never sent anywhere. Hold types and tilt are guesses from outlines. `node tools/drag.mjs photo` photographs one of the game's own walls from an angle and rebuilds it.
 
-### Tilt and volumes
+### Rotation, hold types and volumes
 
-Any hand hold can carry a `tilt` in degrees; `turned` in `src/solve.js` turns its pull, the hand and its shape together. Volumes (`src/volumes.js`) are raised pyramids. Their faces are added to the wall as extra places (`type: 'face'`) that hold by friction alone, holds on them are lifted and turned to match, and the climber's knees, hips and elbows are kept out of them. `node tools/drag.mjs volume` tries them in the browser.
+Any hold can carry a `tilt` in degrees, a full circle either way, set with the ↻ handle or the Rotate slider; `turned` in `src/solve.js` turns its pull, the hand and its shape together. Past about 110° from upright an edge is held from below, like an undercling. A ball has no tilt: it is held on whichever side is away from the other holds in use. A rail gives each hand its own half. Small footholds carry about half a body weight and big ones forgive more. Walls lean from a 20° slab to a 40° overhang.
+
+Volumes (`src/volumes.js`) are raised pyramids, wedges and boxes. Their faces are added to the wall as extra places (`type: 'face'`) that hold by friction alone, holds on them are lifted and turned to match, and the climber's knees, hips and elbows are kept out of them. `node tools/drag.mjs volume`, `rotate` and `grips` try all this in the browser.
 
 ### How the search works
 

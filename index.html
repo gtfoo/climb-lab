@@ -11,6 +11,7 @@
 <canvas id="view" aria-label="Climbing wall. Drag to look around."></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="handles" aria-hidden="true"></div>
+<i id="spinrod" hidden></i><button id="spin" tabindex="-1" title="Drag to rotate" aria-label="Drag to rotate the hold. The Rotate slider does the same" hidden>↻</button>
 <p id="live" role="status" hidden></p>
 <div id="left">
 <header>
@@ -26,14 +27,14 @@
 <section id="build" aria-label="Wall builder" hidden>
   <p id="bsay" role="status"></p>
   <details id="phys" hidden><summary>Show the physics</summary><div id="physlog"></div></details>
-  <div class="two"><label class="field">Name<input id="bname" maxlength="40" autocomplete="off"></label><label class="field">Steepness <output id="bdeg"></output><input type="range" id="bangle" min="0" max="40"></label></div>
+  <div class="two"><label class="field">Name<input id="bname" maxlength="40" autocomplete="off"></label><label class="field">Steepness <output id="bdeg"></output><input type="range" id="bangle" min="-20" max="40"></label></div>
   <div class="seg" id="way" role="group" aria-label="Which way the climb goes"><button data-w="up">Climb up</button><button data-w="left">← Traverse</button><button data-w="right">Traverse →</button></div>
   <div id="types" role="group" aria-label="Type of hold"></div><p id="about"></p>
   <div class="line"><div class="seg" id="sizes" role="group" aria-label="Size"><button data-z="small">Small</button><button data-z="normal">Normal</button><button data-z="big">Big</button></div><button id="up" class="quiet" aria-label="Look higher">▲</button><button id="down" class="quiet" aria-label="Look lower">▼</button></div>
-  <label class="field" id="tiltline">Tilt <output id="btiltsay"></output><input type="range" id="btilt" min="-90" max="90" step="5" value="0"></label>
+  <label class="field" id="tiltline">Rotate <output id="btiltsay"></output><input type="range" id="btilt" min="-180" max="180" step="5" value="0"></label>
   <label id="pholine" hidden><input type="checkbox" id="phshow" checked> Show photo</label>
-  <div class="line"><button id="undo" class="quiet">Undo</button><button id="remove" class="quiet">Remove hold</button></div>
-  <div class="line"><button id="bcheck" class="quiet">Check it</button><button id="bgo" class="go">Climb it</button></div>
+  <div id="bacts"><div class="line"><button id="undo" class="quiet">Undo</button><button id="remove" class="quiet">Remove<span> hold</span></button></div>
+  <div class="line"><button id="bcheck" class="quiet">Check it</button><button id="bgo" class="go">Climb it</button></div></div>
   <div class="line"><button id="bphoto" class="plain">From a photo</button><button id="blink" class="plain">Copy link</button><button id="bdelete" class="plain">Delete wall</button></div>
 </section>
 <section id="panel" aria-label="Your position">

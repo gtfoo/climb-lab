@@ -17,7 +17,7 @@ export const PROBLEMS = [
 // Whole climbs. Hands are [type, across, up, size], feet are [across, up]; metres on the wall. Size scales how much a hold can take.
 // Grades are estimates: see tools/climb.mjs for how hard each one works the model climber.
 export function climb(id, name, grade, angle, colour, goal, hands, feet, more = {}) {
-  const holds = [...(more.volumes ?? []).flatMap(faces), ...hands.map(([type, u, v, size = 1, tilt], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size, ...(tilt ? { tilt } : {}), ...(more.way && i === hands.length - 1 ? { end: true } : {}) })), ...feet.map(([u, v], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v }))];
+  const holds = [...(more.volumes ?? []).flatMap(faces), ...hands.map(([type, u, v, size = 1, tilt], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size, ...(tilt ? { tilt } : {}), ...(more.way && i === hands.length - 1 ? { end: true } : {}) })), ...feet.map(([u, v, size = 1, tilt], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v, ...(size !== 1 ? { size } : {}), ...(tilt ? { tilt } : {}) }))];
   return { id, name, grade, angle, colour, goal, holds, climb: true, move: { limb: 'LH', to: 'c' }, sel: 'LF', eye: 1.32, height: Math.max(...hands.map(h => h[2])), start: { on: more.way === 'left' ? { LH: 'b', RH: 'a', LF: 'f2', RF: 'f1' } : { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' }, ...more };
 }
 PROBLEMS.push(

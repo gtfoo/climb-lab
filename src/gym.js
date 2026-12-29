@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { detail } from './figure.js';
+import { pieces } from './volumes.js';
 
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
 function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }
@@ -23,17 +24,17 @@ function panel(seed, tone) {
   return new THREE.MeshStandardMaterial({ map: tex(col), bumpMap: tex(bump, false), bumpScale: 0.9, roughness: 0.88 });
 }
 
-const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], pinch: [0.032, 0.088, 0.058], pocket: [0.082, 0.062, 0.05], under: [0.088, 0.05, 0.062], foot: [0.052, 0.034, 0.046] };
+const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], pinch: [0.032, 0.088, 0.058], pocket: [0.082, 0.062, 0.05], under: [0.088, 0.05, 0.062], foot: [0.052, 0.034, 0.046], rail: [0.25, 0.032, 0.044], ball: [0.076, 0.076, 0.09], mono: [0.058, 0.056, 0.046] };
 export function holdMesh(type, colour, seed = 1, size = 1) {
   const r = rnd(seed * 977 + 13), s = HSHAPE[type], g = new THREE.SphereGeometry(1, 56, 40), p = g.attributes.position, ph = [r() * 9, r() * 9, r() * 9, r() * 9], v = new THREE.Vector3(), dark = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); const sq = 1 / Math.pow(Math.abs(v.x) ** 2.7 + Math.abs(v.y) ** 2.7 + Math.abs(v.z) ** 2.7, 1 / 2.7); v.multiplyScalar(sq);
-    const wob = 1 + 0.07 * Math.sin(v.x * 3 + ph[0]) + 0.05 * Math.sin(v.y * 4 + ph[1]) + 0.035 * Math.sin(v.x * 7 + v.z * 5 + ph[2]); let x = v.x * s[0] * wob, y = v.y * s[1] * wob, z = Math.max(v.z, -0.05) * s[2] * wob;
+    v.fromBufferAttribute(p, i); const sq = type === 'ball' ? 1 : 1 / Math.pow(Math.abs(v.x) ** 2.7 + Math.abs(v.y) ** 2.7 + Math.abs(v.z) ** 2.7, 1 / 2.7); v.multiplyScalar(sq);
+    const wob = type === 'ball' ? 1 : 1 + 0.07 * Math.sin(v.x * 3 + ph[0]) + 0.05 * Math.sin(v.y * 4 + ph[1]) + 0.035 * Math.sin(v.x * 7 + v.z * 5 + ph[2]); let x = v.x * s[0] * wob, y = v.y * s[1] * wob, z = Math.max(v.z, -0.05) * s[2] * wob;
     const taper = 1 - 0.28 * Math.max(0, v.z); x *= taper; if (type !== 'jug') y *= taper;
     if (type === 'jug' && v.y > 0) { const k = Math.exp(-((v.z - 0.38) ** 2) / 0.07) * Math.max(0, 1 - v.x * v.x); y -= k * s[1] * 1.05 * v.y; } // the bucket behind the lip
     if (type === 'under' && v.y < 0) { const k = Math.exp(-((v.z - 0.3) ** 2) / 0.09) * Math.max(0, 1 - v.x * v.x); y -= k * s[1] * 0.72 * v.y; } // hollow underneath, for the fingers
     if (type === 'pinch') x *= 1 - 0.3 * (1 - v.y * v.y) * Math.max(0, 1 - v.z); // waisted
-    if (type === 'pocket') { const k = Math.exp(-(((x / 0.027) ** 2 + ((y - 0.006) / 0.017) ** 2) ** 2)) * (v.z > 0 ? 1 : 0); z -= k * s[2] * 0.92; dark[i] = k; } // the hole
+    if (type === 'pocket' || type === 'mono') { const k = Math.exp(-(((x / (type === 'mono' ? 0.0145 : 0.027)) ** 2 + ((y - 0.006) / 0.017) ** 2) ** 2)) * (v.z > 0 ? 1 : 0); z -= k * s[2] * 0.92; dark[i] = k; } // the hole
     if (type === 'sideR' && v.x > 0) x -= Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
     if (type === 'sideL' && v.x < 0) x += Math.exp(-((v.z - 0.3) ** 2) / 0.08) * s[0] * 0.55 * Math.max(0, 1 - v.y * v.y);
     p.setXYZ(i, x, y, Math.max(z, 0));
@@ -41,11 +42,11 @@ export function holdMesh(type, colour, seed = 1, size = 1) {
   g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: p.count * 3 }, (_, i) => 1 - 0.85 * dark[i / 3 | 0]), 3));
   const m = detail(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.72, vertexColors: true }), 'n3(vRest*900.)*.7+n3(vRest*350.)*.8', 0.0006, 'float ch=smoothstep(.0,.03,vRest.y)*.55*n3(vRest*70.)+.12*n3(vRest*30.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.92,.89),clamp(ch,0.,.5));');
   const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true;
-  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type === 'pocket') bolt.position.set(0.052, -0.022, s[2] * 0.72); if (type !== 'foot') o.add(bolt); o.scale.setScalar(size); return o;
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2c', metalness: 0.8, roughness: 0.4 })); bolt.rotation.x = Math.PI / 2; bolt.position.z = s[2] * 0.93; if (type === 'pocket') bolt.position.set(0.052, -0.022, s[2] * 0.72); if (type === 'mono') bolt.position.set(0.034, -0.024, s[2] * 0.74); if (type !== 'foot') o.add(bolt); o.scale.setScalar(size); return o;
 }
 
-export function volumeMesh([W, H, D], tilt = 0) { // a plywood pyramid, painted with grip
-  const q = [[-W, -H, 0], [W, -H, 0], [W, H, 0], [-W, H, 0]], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap((a, i) => [...a, ...q[(i + 1) % 4], 0, 0, D]), 3)); g.computeVertexNormals();
+export function volumeMesh(o) { // plywood, painted with grip
+  const tilt = o.tilt ?? 0, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pieces(o).flatMap(p => p.slice(2).flatMap((c, i) => [...p[0], ...p[i + 1], ...c])), 3)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, detail(new THREE.MeshStandardMaterial({ color: '#77736c', roughness: 0.95 }), 'n3(vRest*700.)*.8+n3(vRest*250.)*.5', 0.0006, 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.84,.8),.18*n3(vRest*9.));')); m.castShadow = m.receiveShadow = true; m.rotation.z = -tilt * Math.PI / 180; return m;
 }
 export function buildGym(renderer, scene) {
