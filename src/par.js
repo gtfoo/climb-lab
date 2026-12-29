@@ -29,4 +29,12 @@ export const PAR = {
   'palm-press': [1.4,"13u9pyu"],
   'lean-back': [19.9,"1wdhjia",20],
   'pyramid-scheme': [33.7,"1oxnjwj",29.2],
+  'side-door': [29.2,"19fy2mo",28.9],
+  'dogleg': [51,"frbkeq",51.9],
+  'switchback': [49.8,"v9j3c4",42.6],
+  'sidewinder': [65.4,"1go1rft",75.4],
+  'cross-town': [69.5,"rwajhc",76.2],
+  'sideswipe': [66.7,"1sxxvvu",75.1],
+  'river-bend': [121.6,"1qd5dng",141.8],
+  'wrong-way-home': [147.8,"zxwg1u",158.2],
 };

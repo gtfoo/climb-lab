@@ -151,7 +151,34 @@ PROBLEMS.push(
     [[-0.74, 0.40], [-0.16, 0.46], [-0.65, 0.88], [0.39, 1.28], [0.02, 1.69], [0.51, 2.11], [-0.41, 2.46]], { volumes: [{ type: 'volume', u: -0.55, v: 1.05, size: 1.25 }, { type: 'volume', u: 0.35, v: 2.75, size: 1.25 }, { type: 'volume', u: 0.6, v: 1.6, size: 0.8 }] }),
 );
 // What the menus show, easiest first. The number in PROBLEMS never changes.
-const GRADES = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', '5c', '6a', '6b+', '7a'];
+// Routes that wander, each with one or two moves clearly harder than the rest.
+PROBLEMS.push(
+  climb('side-door', 'Side door', 'V2', 6, '#2c8f7b', 'Drift right on good holds, then come back left. One move is far harder than the rest: find it from the ground.',
+    [['jug', -0.90, 1.70], ['jug', -0.50, 1.60], ['jug', -0.13, 1.86], ['pocket', -0.53, 2.02], ['jug', 0.46, 2.20], ['pocket', -0.12, 2.59], ['sloper', 0.38, 2.95, 1.25], ['pocket', -0.57, 3.24], ['jug', -0.26, 3.45], ['pocket', -1.08, 3.62], ['jug', -0.46, 4.01]],
+    [[-0.95, 0.42], [-0.45, 0.48], [-0.17, 0.55], [-0.65, 0.85], [0.59, 1.06], [-0.17, 1.36], [0.50, 1.79], [-0.69, 2.09], [-0.15, 2.17], [-1.06, 2.37], [-0.44, 2.77]]),
+  climb('dogleg', 'Dogleg', 'V3', 10, '#d1731f', 'A long slant left to the corner, one hard move out of it, then back right.',
+    [['jug', 0.35, 1.60], ['jug', 0.75, 1.70], ['sloper', 0.27, 2.02, 1.25], ['sideR', 0.56, 2.12], ['sideR', -0.48, 2.22], ['sloper', -0.17, 2.34, 1.25], ['sideR', -1.10, 2.67], ['crimp', -1.08, 2.96], ['sloper', -0.16, 3.19, 1.25], ['sideR', -0.44, 3.38], ['crimp', 0.31, 3.60], ['jug', -0.16, 4.02]],
+    [[0.30, 0.42], [0.80, 0.48], [0.27, 0.84], [0.70, 0.96], [-0.53, 0.95], [-0.14, 1.17], [-1.13, 1.35], [-1.20, 1.79], [-0.07, 2.02], [-0.51, 2.24], [0.34, 2.38], [-0.30, 2.82]]),
+  climb('switchback', 'Switchback', 'V3', 15, '#3c62b8', 'Left, up, then right again, with a hard move each way. Get your feet across first.',
+    [['jug', 0.65, 1.60], ['jug', 1.05, 1.70], ['pocket', 0.20, 1.74], ['crimp', 0.46, 1.83, 0.8], ['sideL', -0.50, 1.99], ['crimp', -0.25, 2.09], ['pinch', -0.74, 2.50, 1.25], ['sideR', -0.04, 2.67], ['sideL', -0.24, 2.81, 0.8], ['jug', 0.69, 3.06], ['jug', 0.37, 3.43]],
+    [[0.60, 0.42], [1.10, 0.48], [0.21, 0.56], [-0.47, 0.71], [-0.19, 0.86], [-0.77, 1.31], [0.05, 1.36], [-0.31, 1.68], [0.70, 1.84], [0.35, 2.28]]),
+  climb('sidewinder', 'Sidewinder', 'V4', 22, '#b03a5b', 'Steep, and mostly sideways: right, up, then back left. Save something for the second hard move.',
+    [['jug', -1.00, 1.70], ['jug', -0.60, 1.60], ['pocket', -0.13, 1.75], ['pocket', -0.45, 1.83], ['crimp', 0.58, 1.99], ['sloper', 0.30, 2.10, 1.25], ['sideL', 0.91, 2.49], ['pocket', 0.65, 2.59], ['sloper', -0.40, 2.68, 1.25], ['sideR', -0.21, 2.91], ['jug', -0.30, 3.27]],
+    [[-1.05, 0.42], [-0.55, 0.48], [-0.02, 0.57], [-0.40, 0.65], [0.59, 0.78], [0.22, 0.81], [1.04, 1.21], [0.60, 1.27], [-0.43, 1.48], [-0.22, 1.71], [-0.25, 2.14]]),
+  climb('cross-town', 'Cross town', 'V5', 28, '#5a4fcf', 'A steep, low line to the left that turns back at the end. Hard all the way, and hardest where it turns.',
+    [['jug', 0.70, 1.60], ['jug', 1.10, 1.70], ['pocket', 0.25, 1.75], ['crimp', 0.51, 1.85, 0.8], ['sideL', -0.46, 1.99], ['pocket', -0.21, 2.06], ['pocket', -1.25, 2.14], ['sloper', -0.69, 2.40, 1.25], ['jug', -0.78, 2.64], ['jug', -0.45, 2.81]],
+    [[0.65, 0.42], [1.15, 0.48], [0.26, 0.57], [-0.47, 0.74], [-0.07, 0.85], [-1.31, 0.92], [-0.55, 1.27], [-0.82, 1.44], [-0.45, 1.67]]),
+  climb('sideswipe', 'Sideswipe', 'V5', 33, '#6c8f1f', 'Very steep and nearly level. Cross to the right, then turn back on small holds.',
+    [['jug', -1.20, 1.70], ['jug', -0.80, 1.60], ['sloper', -0.35, 1.74, 1.25], ['crimp', -0.65, 1.82], ['crimp', -0.16, 1.91, 0.8], ['crimp', 0.76, 2.02], ['sideL', 0.47, 2.09], ['crimp', 0.98, 2.36], ['pinch', 0.25, 2.65, 1.25], ['jug', 0.55, 2.86]],
+    [[-1.25, 0.42], [-0.75, 0.48], [-0.26, 0.44], [-0.79, 0.67], [-0.26, 0.74], [0.74, 0.78], [0.33, 0.90], [1.05, 1.17], [0.22, 1.51], [0.59, 1.58]]),
+  climb('river-bend', 'River bend', '6b+', 13, '#1b8aa6', 'Three changes of direction and two hard moves, one low and one high. Rest before each.',
+    [['jug', -1.00, 1.70], ['jug', -0.60, 1.60], ['pocket', -0.15, 1.77], ['sloper', -0.44, 1.87, 1.25], ['crimp', 0.48, 1.96], ['crimp', -0.04, 2.35], ['sloper', 0.43, 2.74, 1.25], ['sloper', -0.39, 2.98, 1.25], ['crimp', -0.82, 3.08], ['pocket', -0.57, 3.21], ['jug', -1.56, 3.33], ['crimp', -1.00, 3.69], ['sloper', -1.23, 4.13, 1.25], ['pinch', -0.37, 4.27, 1.25], ['crimp', -0.74, 4.38, 0.8], ['sideR', 0.27, 4.73], ['pinch', -0.11, 5.13, 1.25], ['crimp', 0.36, 5.49], ['sideL', -0.47, 5.75], ['sideR', -0.12, 5.99], ['pocket', -0.66, 6.34], ['jug', -0.23, 6.77]],
+    [[-1.05, 0.42], [-0.55, 0.48], [-0.04, 0.59], [-0.50, 0.72], [0.52, 0.71], [-0.13, 1.14], [0.43, 1.48], [-0.45, 1.76], [-0.85, 1.82], [-0.46, 2.00], [-1.62, 2.17], [-0.87, 2.40], [-1.25, 2.99], [-0.22, 3.02], [-0.74, 3.11], [0.30, 3.50], [-0.20, 3.91], [0.39, 4.33], [-0.55, 4.62], [-0.01, 4.85], [-0.68, 5.17], [-0.25, 5.49]], { rope: true }),
+  climb('wrong-way-home', 'Wrong way home', '6c', 22, '#a64d9c', 'Left, a long way right, then left again. Two hard moves, with little rest in between.',
+    [['jug', 0.60, 1.60], ['jug', 1.00, 1.70], ['pocket', 0.16, 1.82], ['jug', 0.40, 1.93], ['sloper', -0.66, 2.03, 1.25], ['sideL', -0.34, 2.25], ['sideR', -0.43, 2.60], ['sloper', -0.42, 2.96, 1.25], ['sideR', -0.63, 3.09], ['pinch', -0.28, 3.19, 1.25], ['pinch', 0.67, 3.31, 1.25], ['sideL', 0.40, 3.45], ['sideR', 0.89, 3.89, 0.8], ['sloper', 0.75, 4.16, 1.25], ['sloper', 1.30, 4.47, 1.25], ['crimp', 1.32, 4.80], ['pinch', 1.04, 4.94, 1.25], ['sideL', 0.19, 5.08], ['jug', 0.40, 5.23], ['sideR', -0.13, 5.64], ['jug', 0.24, 6.02]],
+    [[0.55, 0.42], [1.05, 0.48], [0.10, 0.51], [0.37, 0.80], [-0.74, 0.76], [-0.31, 0.97], [-0.39, 1.45], [-0.29, 1.84], [-0.78, 1.79], [0.78, 2.02], [0.40, 2.19], [1.02, 2.76], [0.62, 2.97], [1.27, 3.18], [1.30, 3.50], [1.09, 3.77], [0.21, 3.92], [-0.20, 4.43], [0.25, 4.79]], { rope: true }),
+);
+const GRADES = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', '5c', '6a', '6b+', '6c', '7a'];
 export const LESSONS = PROBLEMS.filter(p => !p.climb).sort((a, b) => a.order - b.order), CLIMBS = PROBLEMS.filter(p => p.climb).sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
 export const forHands = h => h.type !== 'foot' && h.type !== 'face'; // the holds a route is made of; the faces of volumes are extras
 export const holdName = h => !h ? 'nothing' : h.type === 'face' ? h.volume == null ? 'the bare wall' : `the ${h.side} face of volume ${h.volume}` : h.id === 'top' ? h.end ? 'the finish' : 'the top' : h.type === 'foot' ? 'hold ' + h.id.slice(1) : 'hold ' + h.id.toUpperCase();
