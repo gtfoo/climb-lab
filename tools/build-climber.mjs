@@ -1,8 +1,10 @@
 // Builds the clothed climber from MakeHuman's CC0 base mesh.
-//   node tools/build-climber.mjs  ->  models/climber.json + climber.bin
+//   node tools/build-climber.mjs         ->  models/climber.json + climber.bin (also what the physics is measured from)
+//   node tools/build-climber.mjs woman   ->  models/woman.json + woman.bin (drawn to the same measurements, see figure.js)
 // Everything is in metres, Y up, facing +Z, rest pose. Bones have identity rest rotation.
 import fs from 'node:fs';
 const A = new URL('../assets-src/makehuman/', import.meta.url), OUT = new URL('../models/', import.meta.url);
+const WOMAN = process.argv[2] === 'woman', NAME = WOMAN ? 'woman' : 'climber';
 const read = f => fs.readFileSync(new URL(f, A), 'utf8');
 
 // ---------- base mesh ----------
@@ -14,9 +16,10 @@ for (const l of read('base.obj').split('\n')) {
   else if (t[0] === 'f') g.push(t.slice(1).map(s => parseInt(s) - 1));
 }
 const morph = (f, w) => { for (const l of read(f).split('\n')) { if (!l || l[0] === '#') continue; const [i, x, y, z] = l.trim().split(/\s+/).map(Number); V[i][0] += x * w; V[i][1] += y * w; V[i][2] += z * w; } };
-morph('asian-male-young.target', 1);
-morph('universal-male-young-maxmuscle-averageweight.target', 0.55);
-morph('male-young-maxmuscle-averageweight-idealproportions.target', 0.6);
+const SEX = WOMAN ? 'female' : 'male';
+morph(`asian-${SEX}-young.target`, 1);
+morph(`universal-${SEX}-young-maxmuscle-averageweight.target`, 0.55);
+morph(`${SEX}-young-maxmuscle-averageweight-idealproportions.target`, 0.6);
 const bodyIdx = [...new Set(groups.body.flat())];
 let lo = Infinity, hi = -Infinity; for (const i of bodyIdx) { lo = Math.min(lo, V[i][1]); hi = Math.max(hi, V[i][1]); }
 const HEIGHT = 1.75, S = HEIGHT / (hi - lo);
@@ -118,19 +121,22 @@ for (const v of headV) { hx = Math.max(hx, Math.abs(V[v][0])); htop = Math.max(h
 const eyeY = joint(rig.bones['eye.L'].head)[1], hzm = (hzf + hzb) / 2;
 const scalpF = (p, v) => { if (wOf(v, /^(head|neck03)/) < 0.5) return -1; const z = (p[2] - hzm) / ((hzf - hzb) / 2); const line = z > 0 ? eyeY + 0.030 + 0.030 * Math.min(1, z * 1.6) : eyeY + 0.035 + z * 0.115; return Math.min(p[1] - line, Math.abs(p[0]) > hx * 0.86 && p[1] < eyeY + 0.035 ? -1 : 1); };
 const scalp = extract(T('body'), scalpF); { const bd = new Map(); for (const f of scalp.f) for (let i = 0; i < 3; i++) { const a = Math.min(f[i], f[(i + 1) % 3]), b = Math.max(f[i], f[(i + 1) % 3]), k = a + ':' + b; bd.set(k, (bd.get(k) || 0) + 1); } const e = [...bd].filter(x => x[1] === 1).map(x => scalp.p[+x[0].split(':')[0]]); scalp.c = scalp.p.map(p => { const d = Math.min(1, Math.min(...e.map(q => len(sub(p, q)))) / 0.032); return [d, d, d]; }); }
+// her hair is tied up: a bun behind the crown, fixed to the head
+const bun = { p: [], w: [], f: [] }; if (WOMAN) { const c = [0, htop - 0.062, hzb - 0.012], R = [0.046, 0.043, 0.038], N = 20, M = 28; for (let i = 0; i <= N; i++) for (let j = 0; j < M; j++) { const a = Math.PI * i / N, b = 2 * Math.PI * j / M, r = 1 + 0.05 * Math.sin(3 * b + 7 * a) * Math.sin(a); bun.p.push([c[0] + R[0] * r * Math.sin(a) * Math.cos(b), c[1] + R[1] * r * Math.sin(a) * Math.sin(b), c[2] - R[2] * r * Math.cos(a)]); bun.w.push(new Map([[bi.head, 1]])); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M, d = a + M, e = b + M; bun.f.push([a, b, d], [b, e, d]); } const n = normals(bun), m = N / 2 * M; if (n[m][0] * (bun.p[m][0] - c[0]) < 0) bun.f = bun.f.map(([a, b, d]) => [a, d, b]); }
 const eyes = extract([...T('helper-l-eye'), ...T('helper-r-eye')], () => 1);
 eyes.c = eyes.p.map(p => { const s = p[0] > 0 ? 'L' : 'R', c = joint(rig.bones['eye.' + s].head), d = sub(p, c), a = Math.hypot(d[0], d[1]) / len(d); return d[2] > 0 && a < 0.2 ? [0.01, 0.01, 0.01] : d[2] > 0 && a < 0.5 ? [0.12, 0.06, 0.03] : [0.85, 0.83, 0.8]; });
 
 // ---------- write ----------
 const chunks = [], meshes = {}; let off = 0;
 const push = arr => { const b = Buffer.from(arr.buffer); const o = off; chunks.push(b); off += b.length; const pad = (4 - off % 4) % 4; if (pad) { chunks.push(Buffer.alloc(pad)); off += pad; } return [o, arr.length]; };
-for (const [name, m] of Object.entries({ skin, tee, shorts, shoe, scalp, eyes })) {
+for (const [name, m] of Object.entries({ skin, tee, shorts, shoe, scalp, eyes, ...(WOMAN ? { bun } : {}) })) {
   const si = new Uint16Array(m.p.length * 4), sw = new Float32Array(m.p.length * 4);
   m.w.forEach((w, i) => { const a = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), s = a.reduce((t, x) => t + x[1], 0) || 1; a.forEach(([b, x], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = x / s; }); });
   meshes[name] = { position: push(new Float32Array(m.p.flat())), normal: push(new Float32Array(normals(m).flat())), skinIndex: push(si), skinWeight: push(sw), index: push(new Uint32Array(m.f.flat())), ...(m.c ? { color: push(new Float32Array(m.c.flat())) } : {}) };
   const un = m.w.filter(w => !w.size).length; console.log(name.padEnd(7), m.p.length, 'verts', m.f.length, 'tris', un ? 'UNWEIGHTED ' + un : '');
   if (!m.f.length || un) throw new Error('bad mesh ' + name);
 }
-fs.writeFileSync(new URL('climber.bin', OUT), Buffer.concat(chunks));
-fs.writeFileSync(new URL('climber.json', OUT), JSON.stringify({ source: 'MakeHuman base mesh, CC0 1.0', height: HEIGHT, markers: { toeL: joint(rig.bones['toe2-3.L'].tail), toeR: joint(rig.bones['toe2-3.R'].tail) }, bones, meshes }));
+fs.writeFileSync(new URL(NAME + '.bin', OUT), Buffer.concat(chunks));
+fs.writeFileSync(new URL(NAME + '.json', OUT), JSON.stringify({ source: 'MakeHuman base mesh, CC0 1.0', height: HEIGHT, markers: { toeL: joint(rig.bones['toe2-3.L'].tail), toeR: joint(rig.bones['toe2-3.R'].tail) }, bones, meshes }));
 console.log('bones', bones.length, 'bytes', off, 'shoulder', J('upperarm01.L'), 'hip', J('upperleg01.L'), 'ankle', ankleY);

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4020 --strictPort",
     "build": "vite build",
-    "model": "node tools/build-climber.mjs",
+    "model": "node tools/build-climber.mjs && node tools/build-climber.mjs woman",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {

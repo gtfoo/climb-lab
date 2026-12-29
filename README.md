@@ -24,7 +24,7 @@ Hold strengths, joint limits and the 1.75 m average body are reasonable guesses,
 judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 
 ## Licences
-- Climber: MakeHuman base mesh, CC0 (`assets-src/makehuman/LICENSE.ASSETS.md`). `npm run model` rebuilds it.
+- Climber: MakeHuman base mesh, CC0 (`assets-src/makehuman/LICENSE.ASSETS.md`). `npm run model` rebuilds both climbers. The physics always works on the man's measurements; the woman is drawn at the same size with her hands and feet on the same points, so every wall plays the same.
 - Muscle figure (`models/muscles.glb`): copied from the exercise-anatomy project. Adapted from BodyParts3D
   (The Database Center for Life Science, CC BY-SA 2.1 Japan) via Z-Anatomy (CC BY-SA 4.0). Keep the credit line
   on the page; adapted versions of this file must stay CC BY-SA.

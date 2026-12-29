@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // ?url gives each file a name that changes with its contents, so an old copy is never reused after an update
-import climberJson from '../models/climber.json?url'; import climberBin from '../models/climber.bin?url'; import musclesGlb from '../models/muscles.glb?url';
+import climberJson from '../models/climber.json?url'; import climberBin from '../models/climber.bin?url'; import womanJson from '../models/woman.json?url'; import womanBin from '../models/woman.bin?url'; import musclesGlb from '../models/muscles.glb?url';
 import { SKIN, MUSCLE, joints } from './rigs.js';
 import { measure } from './body.js';
 import { sub, mul, cross, rot, qmul, qinv, qaxis, norm, add } from './vec.js';
@@ -47,8 +47,10 @@ export function detail(mat, height, k, tint = '') { // height, tint: GLSL using 
   }; mat.customProgramCacheKey = () => height + k + tint; return mat;
 }
 
-export async function loadClimber() {
-  const [j, bin] = await Promise.all([fetch(climberJson).then(r => r.json()), fetch(climberBin).then(r => r.arrayBuffer())]);
+const reading = j => { const at = n => j.bones.find(b => b.name === n).head; return measure(joints(SKIN, at, { L: j.markers.toeL, R: j.markers.toeR })); };
+export const loadBody = () => fetch(climberJson).then(r => r.json()).then(reading); // the body the physics works on, whichever climber is drawn
+export async function loadClimber(who = 'man', like) { // like: draw this one at the size of these measurements
+  const woman = who === 'woman', get = async u => { const r = await fetch(u); if (!r.ok) throw Error(`${u}: ${r.status}`); return r; }, [j, bin] = await Promise.all([get(woman ? womanJson : climberJson).then(r => r.json()), get(woman ? womanBin : climberBin).then(r => r.arrayBuffer())]);
   const bones = j.bones.map(b => { const x = new THREE.Bone(); x.name = b.name; return x; });
   const nodes = j.bones.map((b, i) => { const p = b.parent; bones[i].position.fromArray(p < 0 ? b.head : sub(b.head, j.bones[p].head)); if (p >= 0) bones[p].add(bones[i]); return { name: b.name, bone: bones[i], parent: p, pos: b.head, quat: [0, 0, 0, 1] }; });
   const g = new THREE.Group(); g.add(bones[0]); g.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
@@ -56,10 +58,11 @@ export async function loadClimber() {
   const mats = {
     skin: detail(new THREE.MeshPhysicalMaterial({ color: '#c28a66', roughness: 0.52, sheen: 0.35, sheenColor: new THREE.Color('#ff9a78'), sheenRoughness: 0.5, specularIntensity: 0.55 }), 'n3(vRest*900.)*.5+n3(vRest*420.)*.6+n3(vRest*60.)*.8', 0.00035,
       'float bl=n3(vRest*38.)*.5+n3(vRest*110.)*.3; diffuseColor.rgb*=mix(vec3(.93,.88,.86),vec3(1.05,1.02,1.),bl); float pal=smoothstep(.62,.74,abs(vRest.x)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.72,.64),pal*(.25+.35*n3(vRest*160.)));'),
-    tee: detail(new THREE.MeshStandardMaterial({ color: '#1f5a60', roughness: 0.92, side: THREE.DoubleSide }), '(sin(vRest.x*2600.)*sin(vRest.y*2600.))*.12+n3(vec3(vRest.x*13.,vRest.y*7.,vRest.z*13.)+n3(vRest*9.)*1.6)*9.+n3(vRest*vec3(34.,15.,34.))*2.6', 0.0011, 'diffuseColor.rgb*=.86+.2*n3(vRest*22.);'),
+    tee: detail(new THREE.MeshStandardMaterial({ color: woman ? '#6a2f57' : '#1f5a60', roughness: 0.92, side: THREE.DoubleSide }), '(sin(vRest.x*2600.)*sin(vRest.y*2600.))*.12+n3(vec3(vRest.x*13.,vRest.y*7.,vRest.z*13.)+n3(vRest*9.)*1.6)*9.+n3(vRest*vec3(34.,15.,34.))*2.6', 0.0011, 'diffuseColor.rgb*=.86+.2*n3(vRest*22.);'),
     shorts: detail(new THREE.MeshStandardMaterial({ color: '#25272d', roughness: 0.86, side: THREE.DoubleSide }), 'n3(vec3(vRest.x*16.,vRest.y*9.,vRest.z*16.)+n3(vRest*11.)*1.8)*9.+n3(vRest*vec3(40.,20.,40.))*2.5', 0.0011, 'diffuseColor.rgb*=.85+.25*n3(vRest*30.);'),
     shoe: detail(new THREE.MeshStandardMaterial({ color: '#d9a21b', roughness: 0.62, vertexColors: true }), 'n3(vRest*300.)*.4', 0.0004),
     eyes: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08 }), scalp: null,
+    bun: detail(new THREE.MeshStandardMaterial({ color: '#0f0a08', roughness: 0.55, envMapIntensity: 0.5 }), 'n3(vec3(vRest.x*260.,vRest.y*260.,vRest.z*60.)+n3(vRest*40.)*5.)*2.', 0.0012, 'diffuseColor.rgb*=.7+.7*n3(vec3(vRest.x*420.,vRest.y*420.,vRest.z*70.)+n3(vRest*40.)*6.);'),
   };
   const meshes = {}; for (const [k, d] of Object.entries(j.meshes)) {
     const q = geo(d); if (k === 'scalp') { // short hair: thin shells, each cut away to strands
@@ -72,8 +75,8 @@ export async function loadClimber() {
   const root = bones[0], rp = j.bones[0].head, bag = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: '#b8452f', roughness: 0.9 }), tube = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.115, 24, 1, true), cloth), rim = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.007, 10, 28), new THREE.MeshStandardMaterial({ color: '#1c1c1f', roughness: 0.9 })), chalk = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshStandardMaterial({ color: '#f1efe9', roughness: 1 }));
   tube.material.side = THREE.DoubleSide; rim.rotation.x = Math.PI / 2; rim.position.y = 0.057; chalk.rotation.x = -Math.PI / 2; chalk.position.y = 0.035; const base = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), cloth); base.rotation.x = Math.PI / 2; base.position.y = -0.057; bag.add(tube, rim, chalk, base); bag.traverse(e => { e.castShadow = e.receiveShadow = true; });
   bag.position.set(0, 1.0 - rp[1], -0.175 - rp[2]); bag.rotation.x = -0.12; root.add(bag);
-  const at = n => j.bones.find(b => b.name === n).head;
-  return new Figure(g, SKIN, nodes, measure(joints(SKIN, at, { L: j.markers.toeL, R: j.markers.toeR })));
+  const m0 = reading(j); if (!like) return new Figure(g, SKIN, nodes, m0);
+  const k = span(like) / span(m0), big = n => mul(j.bones.find(b => b.name === n).head, k); g.scale.setScalar(k); return new Figure(g, SKIN, nodes, measure(joints(SKIN, big, { L: mul(j.markers.toeL, k), R: mul(j.markers.toeR, k) })), k);
 }
 
 const span = m => m.spine.reduce((t, v) => t + v[1], 0) + m.L.th + m.L.sk + m.L.ua + m.L.fa;
