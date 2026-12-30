@@ -83,7 +83,7 @@ PROBLEMS.push(
 );
 PROBLEMS.push(
   climb('odd-shapes', 'Odd shapes', 'V2', 12, '#a8508f', 'An undercling, pinches, a sloper and a pocket round a pyramid. Each one wants to be pulled a different way. One hard move low down, another at the very top.',
-    [['jug', 0.31, 1.60], ['pinch', 0.57, 1.70, 1.25], ['under', 0.02, 2.05, 1.25], ['jug', 0.03, 2.36], ['jug', -0.61, 2.73], ['pinch', -0.29, 2.94, 1.25], ['sloper', -0.50, 3.37, 1.25], ['pocket', -0.04, 3.66], ['jug', -0.12, 3.94]],
+    [['jug', 0.31, 1.60], ['pinch', 0.57, 1.70, 1.25], ['under', 0.02, 2.05, 1.1], ['jug', 0.03, 2.36], ['jug', -0.61, 2.73], ['pinch', -0.29, 2.94, 1.25], ['sloper', -0.50, 3.37, 1.25], ['pocket', -0.04, 3.66], ['jug', -0.12, 3.94]],
     [[0.25, 0.40], [0.63, 0.46], [-0.03, 0.88], [0.29, 1.28], [-0.73, 1.70], [-0.08, 2.05], [-0.71, 2.41]], { volumes: [{ type: 'volume', u: 0.5, v: 2.35, size: 1 }] }),
 );
 // Traverses: holds and footholds are listed in the order you meet them.

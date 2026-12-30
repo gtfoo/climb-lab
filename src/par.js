@@ -16,7 +16,7 @@ export const PAR = {
   'long-arms': [22,"1pu11w6"],
   'feet-across': [4.4,"1gr76pj"],
   'good-hand': [3.1,"1fd34op"],
-  'odd-shapes': [39.8,"1364a8",35.8],
+  'odd-shapes': [39.1,"1rwvytq",36.6],
   'sidewalk': [40.9,"57r4lu",30.1],
   'window-shopping': [41.1,"icx4jn",33.4],
   'crab-walk': [48.5,"10ldpry",42.8],
