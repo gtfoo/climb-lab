@@ -27,10 +27,10 @@ PROBLEMS.push(
   climb('zigzag', 'Zigzag', 'V2', 8, '#e2b007', 'Right, back left, then right again. Swing your hips over before each change of direction.',
     [['jug', -0.56, 1.60], ['crimp', -0.14, 1.70], ['crimp', -0.16, 1.96], ['crimp', 0.46, 2.27], ['jug', 0.26, 2.60], ['crimp', 0.11, 3.02], ['pocket', -0.56, 3.27], ['crimp', -0.18, 3.55], ['jug', -0.02, 3.99], ['jug', 0.43, 4.24]],
     [[-0.62, 0.40], [-0.08, 0.46], [-0.46, 0.88], [0.51, 1.22], [0.10, 1.62], [0.29, 1.97], [-0.80, 2.37], [0.11, 2.71]]),
-  climb('swing-gate', 'Swing gate', 'V4', 20, '#7a4aa0', 'A steep diagonal to the left on sidepulls. Watch which way your weight wants to swing.',
+  climb('swing-gate', 'Swing gate', 'V3', 20, '#7a4aa0', 'A steep diagonal to the left on sidepulls. Watch which way your weight wants to swing.',
     [['jug', 0.43, 1.65], ['crimp', 0.74, 1.75], ['sideL', 0.17, 2.13], ['crimp', 0.41, 2.45], ['jug', -0.08, 2.76], ['sideL', 0.07, 3.00], ['pinch', -0.40, 3.36, 1.25], ['crimp', -0.24, 3.78], ['jug', -0.57, 4.04]],
     [[0.37, 0.40], [0.80, 0.46], [0.21, 0.88], [0.71, 1.21], [-0.15, 1.59], [0.21, 1.99], [-0.46, 2.32], [0.01, 2.67]]),
-  climb('roof-line', 'Steep line', 'V5', 32, '#e07a1f', 'Steep and powerful, right and then back left. Turn a hip in on every reach.',
+  climb('roof-line', 'Steep line', 'V4', 32, '#e07a1f', 'Steep and powerful, right and then back left. Turn a hip in on every reach.',
     [['jug', -0.61, 1.90], ['jug', -0.10, 2.00], ['crimp', -0.10, 2.34], ['crimp', 0.67, 2.77], ['jug', 0.12, 3.09], ['crimp', 0.27, 3.46], ['jug', -0.15, 3.82]],
     [[-0.67, 0.40], [-0.04, 0.46], [-0.65, 0.88], [0.28, 1.21], [-0.01, 1.62], [0.69, 2.03], [-0.22, 2.37]]),
   climb('long-way', 'The long way up', '5c', 3, '#1f7fd1', 'A long, friendly wander on a rope, back and forth past three pyramids you can stand on.',
@@ -41,8 +41,8 @@ PROBLEMS.push(
     [[-0.91, 0.40], [-0.37, 0.46], [-0.79, 0.88], [0.00, 1.24], [-0.40, 1.66], [0.55, 2.02], [0.16, 2.42], [0.78, 2.78], [-0.03, 3.20], [0.35, 3.62], [-0.56, 3.97], [-0.11, 4.35], [-0.63, 4.76], [0.23, 5.17], [-0.26, 5.57], [0.61, 5.95]], { rope: true }),
 );
 PROBLEMS.push(
-  climb('stepping-up', 'Stepping up', 'V1', 6, '#2a9d9a', 'A diagonal to the right with your first small edges. Move your feet across before your hands.',
-    [['jug', -0.67, 1.60], ['jug', -0.31, 1.70], ['crimp', -0.46, 2.13], ['jug', 0.04, 2.41], ['pinch', -0.13, 2.76, 1.25], ['crimp', 0.38, 3.21], ['jug', 0.27, 3.58], ['jug', 0.56, 3.92]],
+  climb('stepping-up', 'Stepping up', 'V1', 6, '#2a9d9a', 'A diagonal to the right with your first small edge and your first sloper. Move your feet across before your hands: the sloper near the top is the hard part.',
+    [['jug', -0.67, 1.60], ['jug', -0.31, 1.70], ['crimp', -0.46, 2.13], ['jug', 0.04, 2.41], ['pinch', -0.13, 2.76, 1.25], ['sloper', 0.42, 3.22, 1.25], ['jug', 0.27, 3.58], ['jug', 0.56, 3.92]],
     [[-0.73, 0.40], [-0.25, 0.46], [-0.78, 0.88], [0.07, 1.25], [-0.33, 1.63], [0.43, 2.04], [0.07, 2.44]]),
   climb('round-edges', 'Round edges', 'V3', 14, '#c2543d', 'Slopers that wander right, past a pyramid, and back. Hang under them and stay low.',
     [['jug', -0.80, 1.60], ['sloper', -0.33, 1.70, 1.25], ['crimp', -0.44, 2.06], ['sloper', 0.14, 2.38, 1.25], ['jug', 0.00, 2.63], ['sloper', 0.65, 3.00, 1.25], ['crimp', 0.43, 3.39], ['sloper', 0.64, 3.70, 1.25], ['jug', 0.33, 4.03]],
@@ -82,8 +82,8 @@ PROBLEMS.push(
     start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } },
 );
 PROBLEMS.push(
-  climb('odd-shapes', 'Odd shapes', 'V2', 12, '#a8508f', 'Pinches, pockets, slopers and an undercling round a pyramid. Each one wants to be pulled a different way.',
-    [['jug', 0.31, 1.60], ['pinch', 0.57, 1.70, 1.25], ['under', -0.04, 2.05], ['pocket', 0.03, 2.40], ['jug', -0.61, 2.73], ['pinch', -0.29, 2.94, 1.25], ['sloper', -0.50, 3.37, 1.25], ['pocket', -0.04, 3.66], ['jug', -0.12, 3.94]],
+  climb('odd-shapes', 'Odd shapes', 'V2', 12, '#a8508f', 'An undercling, pinches, a sloper and a pocket round a pyramid. Each one wants to be pulled a different way. One hard move low down, another at the very top.',
+    [['jug', 0.31, 1.60], ['pinch', 0.57, 1.70, 1.25], ['under', 0.02, 2.05, 1.25], ['jug', 0.03, 2.36], ['jug', -0.61, 2.73], ['pinch', -0.29, 2.94, 1.25], ['sloper', -0.50, 3.37, 1.25], ['pocket', -0.04, 3.66], ['jug', -0.12, 3.94]],
     [[0.25, 0.40], [0.63, 0.46], [-0.03, 0.88], [0.29, 1.28], [-0.73, 1.70], [-0.08, 2.05], [-0.71, 2.41]], { volumes: [{ type: 'volume', u: 0.5, v: 2.35, size: 1 }] }),
 );
 // Traverses: holds and footholds are listed in the order you meet them.
@@ -91,7 +91,7 @@ PROBLEMS.push(
   climb('sidewalk', 'Sidewalk', 'V1', 3, '#2f7fb8', 'A traverse to the right on big holds. Hand, foot, foot, hand: keep your feet under you.',
     [['jug', -1.62, 1.62], ['jug', -1.24, 1.70], ['jug', -0.80, 1.64], ['jug', -0.38, 1.74], ['jug', 0.06, 1.66], ['jug', 0.48, 1.76], ['jug', 0.92, 1.70], ['jug', 1.36, 1.82]],
     [[-1.66, 0.42], [-1.22, 0.48], [-0.82, 0.40], [-0.40, 0.52], [0.02, 0.44], [0.44, 0.54], [0.88, 0.46], [1.30, 0.56]], { way: 'right' }),
-  climb('window-shopping', 'Window shopping', 'V2', 5, '#c4567a', 'A traverse to the right with a different grip at every stop.',
+  climb('window-shopping', 'Window shopping', 'V3', 5, '#c4567a', 'A traverse to the right with a different grip at every stop.',
     [['jug', -1.50, 1.64], ['crimp', -1.12, 1.74], ['sloper', -0.74, 1.70, 1.25], ['pinch', -0.34, 1.80, 1.25], ['jug', 0.06, 1.72], ['pocket', 0.44, 1.82], ['sideR', 0.82, 1.80], ['jug', 1.22, 1.88]],
     [[-1.54, 0.42], [-1.10, 0.50], [-0.72, 0.44], [-0.32, 0.56], [0.06, 0.48], [0.44, 0.58], [0.82, 0.50], [1.20, 0.60]], { way: 'right' }),
   climb('crab-walk', 'Crab walk', 'V3', 10, '#c9a21a', 'A traverse to the left on edges. Get your weight across before you let go.',
@@ -146,8 +146,8 @@ PROBLEMS.push(
   climb('lean-back', 'Lean back', 'V1', -10, '#3a8fa3', 'The wall leans away from you. Small holds are enough when your feet carry you.',
     [['crimp', 0.25, 1.60], ['crimp', 0.49, 1.70], ['sloper', -0.11, 2.04, 1.25], ['crimp', 0.01, 2.31], ['crimp', -0.56, 2.68], ['sloper', -0.27, 2.92, 1.25], ['crimp', -0.40, 3.24], ['crimp', 0.24, 3.66], ['jug', 0.26, 3.94]],
     [[0.19, 0.40], [0.55, 0.46], [-0.18, 0.88], [0.20, 1.26], [-0.77, 1.64], [-0.07, 2.02], [-0.39, 2.38]], { volumes: [{ type: 'volume', u: 0.5, v: 2.2, size: 1 }] }),
-  climb('pyramid-scheme', 'Pyramid scheme', 'V2', 10, '#b8862b', 'Three big pyramids. Stand on them, press on them, and keep one hand on something you can pull.',
-    [['jug', -0.68, 1.60], ['jug', -0.22, 1.70], ['pinch', -0.39, 1.98, 1.25], ['jug', 0.33, 2.36], ['crimp', 0.21, 2.68], ['sloper', 0.42, 2.94, 1.25], ['jug', -0.06, 3.25], ['crimp', 0.10, 3.62], ['jug', -0.27, 3.94]],
+  climb('pyramid-scheme', 'Pyramid scheme', 'V2', 10, '#b8862b', 'Three big pyramids. Stand on them, press on them, and keep one hand on something you can pull. The small edge halfway up is the hard part.',
+    [['jug', -0.68, 1.60], ['jug', -0.22, 1.70], ['pinch', -0.39, 1.98, 1.25], ['jug', 0.33, 2.36], ['crimp', 0.21, 2.68, 0.8], ['sloper', 0.42, 2.94, 1.25], ['jug', -0.06, 3.25], ['crimp', 0.10, 3.62], ['jug', -0.27, 3.94]],
     [[-0.74, 0.40], [-0.16, 0.46], [-0.65, 0.88], [0.39, 1.28], [0.02, 1.69], [0.51, 2.11], [-0.41, 2.46]], { volumes: [{ type: 'volume', u: -0.55, v: 1.05, size: 1.25 }, { type: 'volume', u: 0.35, v: 2.75, size: 1.25 }, { type: 'volume', u: 0.6, v: 1.6, size: 0.8 }] }),
 );
 // What the menus show, easiest first. The number in PROBLEMS never changes.
