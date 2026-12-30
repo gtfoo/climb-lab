@@ -32,7 +32,6 @@
   <div id="types" role="group" aria-label="Type of hold"></div><p id="about"></p>
   <div class="line"><div class="seg" id="sizes" role="group" aria-label="Size"><button data-z="small">Small</button><button data-z="normal">Normal</button><button data-z="big">Big</button></div><button id="bmore" class="quiet" aria-expanded="false">Wall settings</button><button id="up" class="quiet" aria-label="Look higher">▲</button><button id="down" class="quiet" aria-label="Look lower">▼</button></div>
   <label class="field" id="tiltline">Rotate <output id="btiltsay"></output><input type="range" id="btilt" min="-180" max="180" step="5" value="0"></label>
-  <label id="pholine" hidden><input type="checkbox" id="phshow" checked> Show photo</label>
   <div id="bacts"><div class="line"><button id="undo" class="quiet">Undo</button><button id="remove" class="quiet">Remove<span> hold</span></button></div>
   <div class="line"><button id="bcheck" class="quiet">Check it</button><button id="bgo" class="go">Climb it</button></div></div>
   <div class="line"><button id="blink" class="plain">Copy link</button><button id="bdelete" class="plain">Delete wall</button></div>
@@ -50,6 +49,7 @@
 </section>
 </div>
 <div id="right">
+<div class="seg" id="layer" role="group" aria-label="What to show" hidden><button data-l="wall">Built wall</button><button data-l="photo">Photo</button></div>
 <button id="hidebot" class="quiet hide" aria-expanded="true">Hide</button>
 <aside id="loads" aria-label="Load on each hold">
   <div class="seg" id="skinseg" role="group" aria-label="Figure"><button data-fig="man" aria-pressed="true">Male</button><button data-fig="woman" aria-pressed="false">Female</button><button data-fig="muscle" aria-pressed="false">Muscles</button></div>

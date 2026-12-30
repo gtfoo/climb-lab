@@ -85,7 +85,8 @@ export function builder(host) {
   const back = () => { if (!undo.length || turning) return; stopCheck(); wall = JSON.parse(undo.pop()); sel = null; host.shelf.save(wall); draw(); sync(); say(missing(wall) || 'Undone.'); }; $('#undo').onclick = back;
   addEventListener('keydown', e => { if (!wall || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSel(); } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); back(); } else if (e.key === 'Escape' && sel) { sel = null; draw(); sync(); say(hint()); } });
   $('#phys').ontoggle = () => { document.documentElement.classList.toggle('reading', $('#phys').open); $('#phys summary').textContent = $('#phys').open ? 'Hide the physics' : 'Show the physics'; host.resize(); };
-  $('#phshow').onchange = () => { host.backdrop(wall.id, $('#phshow').checked); draw(); }; $('#bphoto').onclick = () => host.photo();
+  const layer = on => { const has = host.backdrop(wall.id, on); $('#layer').hidden = !has; for (const b of $('#layer').children) b.setAttribute('aria-pressed', (b.dataset.l === 'photo') === on); draw(); }; // one or the other: laid over each other, neither can be made out
+  $('#layer').onclick = e => { if (wall && e.target.dataset.l) layer(e.target.dataset.l === 'photo'); }; $('#bphoto').onclick = () => host.photo();
   $('#up').onclick = () => host.look(1); $('#down').onclick = () => host.look(-1);
   $('#bdelete').onclick = () => { if (!sure) { sure = 1; $('#bdelete').textContent = 'Press again to delete'; return; } const id = wall.id; close(); host.shelf.remove(id); host.gone(); };
   $('#blink').onclick = () => { const m = missing(wall); if (m) return say(m, true); host.share(wall).then(t => say(t)); };
@@ -97,5 +98,5 @@ export function builder(host) {
     if (r.stuck === 'start') return say(`The start position can't be held. ${host.explain(r.why)}`, true); const h = q.holds.find(h => h.id === r.stuck); sel = q.src[q.holds.indexOf(h)]; draw(); sync(); say(r.settle ? `The model climber reached ${holdName(h)} but couldn't stay on it. Try a better hold there, or a foothold nearer.` : `The model climber got stuck reaching for ${holdName(h)}. Move it closer, or add a foothold about ${Math.max(0.3, h.v - (w.way ? 1.25 : 1.7)).toFixed(1)} m up. You may still find a way.`, true);
   };
   function close() { turning = null; wall = sel = move = tap = null; check = 0; fingers.clear(); }
-  return { get on() { return !!wall; }, get wall() { return wall; }, open(w, words) { wall = structuredClone(w); undo = []; sel = null; turning = null; more(false); move = tap = null; check = 0; size = 'normal'; tilt = 0; lean = null; $('#phys').hidden = true; $('#phys').open = false; $('#phshow').checked = true; $('#pholine').hidden = !host.backdrop(w.id, true); draw(); sync(); say(words ?? (missing(wall) || hint())); host.look(0); }, close, place };
+  return { get on() { return !!wall; }, get wall() { return wall; }, open(w, words) { wall = structuredClone(w); undo = []; sel = null; turning = null; more(false); move = tap = null; check = 0; size = 'normal'; tilt = 0; lean = null; $('#phys').hidden = true; $('#phys').open = false; layer(false); sync(); say(words ?? (missing(wall) || hint())); host.look(0); }, close, place };
 }
