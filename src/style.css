@@ -95,3 +95,4 @@ summary{font-size:15px;font-weight:500;cursor:pointer;min-height:28px}
 #bmore{display:none}
 @media(max-width:900px){#build,#ph{touch-action:pan-x pan-y}#bmore{display:block;flex:0 0 116px!important;font-size:14px;line-height:1.1;padding:4px!important}#up,#down{display:none}#build.more #bmore{flex:1!important}#build:not(.more) :is(.two,#way,#pholine,.line:has(#blink)){display:none}#build.more :is(#types,#sizes,#tiltline){display:none}
 #types{grid-template-columns:none;grid-template-rows:1fr 1fr;grid-auto-flow:column;grid-auto-columns:minmax(74px,1fr);overflow-x:auto;margin:0 -10px;padding:0 10px;scrollbar-width:none;overscroll-behavior-x:contain}#types::-webkit-scrollbar{display:none}#types button{white-space:nowrap}#types [data-t=foot]{order:-1}}
+#phfind b{font-weight:inherit;display:flex;align-items:center;gap:6px}#phhue{width:22px;height:14px;border:2px solid var(--ink)}#phhue[hidden]{display:none}

@@ -103,10 +103,10 @@ export function wristAngles(o, m) {
 }
 
 // The same for back, shoulders and hips, in degrees: an ordinary active adult, not a gymnast.
-export const BODY = { twist: [-45, 45], side: [-32, 32], arch: [-25, 60], behind: [-91, 45], across: [-91, 52], fold: [-1, 130], open: [-45, 55], back: [-91, 28], high: [-999, -3], knot: [-999, 155] };
-// [part, limb or null, angle]. behind: upper arm back past the line of the chest. across: over to the other side. fold: knee up toward the chest. open: thigh out sideways. back: thigh behind the hips. high: centimetres a foot is above its own hip, which nobody ordinary can stand up from. knot: how far the hip is folded and rolled at once, 100 being all of either; each limit holds alone, but a hip can't reach both together.
+export const BODY = { twist: [-45, 45], side: [-32, 32], arch: [-25, 60], behind: [-91, 45], across: [-91, 52], fold: [-1, 130], open: [-45, 55], back: [-91, 28], high: [-999, -3], knot: [-999, 155], tip: [-999, 55] };
+// [part, limb or null, angle]. behind: upper arm back past the line of the chest. across: over to the other side. fold: knee up toward the chest. open: thigh out sideways. back: thigh behind the hips. high: centimetres a foot is above its own hip, which nobody ordinary can stand up from. knot: how far the hip is folded and rolled at once, 100 being all of either; each limit holds alone, but a hip can't reach both together. tip: how far the whole trunk leans from pointing up the wall. No single joint notices a body turning upside down, and good positions stay under 55.
 export function bodyAngles(o) {
-  const D = 180 / Math.PI, as = v => Math.asin(clamp(v, -1, 1)) * D, r = [['twist', null, o.trunk[0] * D], ['side', null, o.trunk[1] * D], ['arch', null, o.trunk[2] * D]], qc = qinv(o.q.chest), qp = qinv(o.q.hips);
+  const D = 180 / Math.PI, as = v => Math.asin(clamp(v, -1, 1)) * D, r = [['twist', null, o.trunk[0] * D], ['side', null, o.trunk[1] * D], ['arch', null, o.trunk[2] * D], ['tip', null, Math.acos(clamp(dot(norm(sub(o.neck, o.pelvis)), o.set.wall.V), -1, 1)) * D]], qc = qinv(o.q.chest), qp = qinv(o.q.hips);
   for (const [s, g] of [['L', 1], ['R', -1]]) { const a = rot(qc, norm(sub(o['el' + s], o['sh' + s]))), t = rot(qp, norm(sub(o['kn' + s], o['hip' + s]))); r.push(['behind', s + 'H', as(-a[2])], ['across', s + 'H', as(-a[0] * g)], ['fold', s + 'F', Math.acos(clamp(-t[1], -1, 1)) * D], ['open', s + 'F', as(t[0] * g)], ['back', s + 'F', as(-t[2])]);
     const fold = r.at(-3)[2]; r.push(['high', s + 'F', 100 * (o['toe' + s][1] - o['hip' + s][1])]); if (o.legs) r.push(['knot', s + 'F', 100 * ((Math.max(0, fold - 90) / 40) ** 2 + (o.legs[s].hip / 65) ** 2)]); }
   return r;

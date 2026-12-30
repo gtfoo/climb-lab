@@ -34,12 +34,34 @@ export function lab(img) { // lightness and two colour axes, where equal steps l
 export function colourAt(L, w, h, x, y, r) { // the middle colour of a small patch, so one speck of chalk doesn't decide
   const c = [[], [], []]; for (let j = Math.max(0, y - r | 0); j <= Math.min(h - 1, y + r); j++) for (let i = Math.max(0, x - r | 0); i <= Math.min(w - 1, x + r); i++) for (let k = 0; k < 3; k++) c[k].push(L[(j * w + i) * 3 + k]); return c.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
 }
-// Where a tap really meant. A finger often lands just beside a small hold, or on its chalk, where the colour is close to the wall's. Then this moves to the nearest place that clearly isn't wall; null if there is none within reach.
-export function snap(L, w, h, x, y, r, reach) {
-  const all = [[], [], []]; for (let i = 0, step = Math.max(1, w * h / 4000 | 0); i < w * h; i += step) for (let k = 0; k < 3; k++) all[k].push(L[i * 3 + k]); const wall = all.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+// A finger often lands just beside a small hold. This moves to the nearest place that clearly isn't wall; null if there is none within reach.
+function snap(L, w, h, x, y, r, reach, wall) {
   const stands = (a, b) => { const c = colourAt(L, w, h, a, b, r); return Math.hypot((c[0] - wall[0]) * 0.8, c[1] - wall[1], c[2] - wall[2]); }, clear = 27; let best = [stands(x, y), x, y]; if (best[0] >= clear) return [x, y];
   for (let d = 2; d <= reach; d += 2) { const n = Math.max(8, Math.ceil(d * 2)); for (let i = 0; i < n; i++) { const X = x + Math.cos(i / n * 2 * Math.PI) * d, Y = y + Math.sin(i / n * 2 * Math.PI) * d; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const s = stands(X, Y); if (s > best[0]) best = [s, X, Y]; } if (best[0] >= clear) break; }
   return best[0] > 14 ? best.slice(1) : null;
+}
+// The colour a tap stands for. Real holds are chalky, shaded and full of bolt holes, and the grey of those spots is also the grey of the wall. So look at what surrounds the tap: a clear colour there wins over the exact spot touched.
+// Returns { colour, x, y }, or null for bare wall. reach: how far off a finger may land, in pixels.
+const chroma = (L, i) => Math.hypot(L[i * 3 + 1], L[i * 3 + 2]), VIVID = 16;
+export function tapped(L, w, h, x, y, r, reach, ppm) { // close to the finger first, then wider: a brighter hold next door must not win over the one touched
+  const most = Math.max(reach, ppm * 0.05); for (const R of [0.02, 0.035, 0.05, 0.08].map(m => m * ppm).filter(R => R < most * 0.9).concat(most)) { const t = within(L, w, h, x, y, r, R, ppm); if (t) return t; }
+  const wall = here(L, w, h, x, y, ppm), at = snap(L, w, h, x, y, r, reach, wall); return at && { colour: colourAt(L, w, h, ...at, r), x: at[0], y: at[1] };
+}
+function here(L, w, h, x, y, ppm) { // the wall just around a place: lamps leave it bright at the top and nearly black at the bottom
+  const near = [[], [], []], far = ppm * 0.35, hop = Math.max(1, far / 25 | 0); for (let j = Math.max(0, y - far | 0); j < Math.min(h, y + far); j += hop) for (let i = Math.max(0, x - far | 0); i < Math.min(w, x + far); i += hop) for (let k = 0; k < 3; k++) near[k].push(L[(j * w + i) * 3 + k]);
+  return near.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
+}
+function within(L, w, h, x, y, r, R, ppm) {
+  const px = [], wall = here(L, w, h, x, y, ppm), one = Math.max(1, R / 24 | 0);
+  for (let j = Math.max(0, y - R | 0); j <= Math.min(h - 1, y + R); j += one) for (let i = Math.max(0, x - R | 0); i <= Math.min(w - 1, x + R); i += one) { const d = Math.hypot(i - x, j - y), q = (j * w + i) * 3; if (d <= R && chroma(L, q / 3) > VIVID && Math.hypot(L[q + 1] - wall[1], L[q + 2] - wall[2]) > VIVID) px.push({ d, i, j, q, a: Math.atan2(L[q + 2], L[q + 1]), c: chroma(L, q / 3) }); }
+  const bins = new Float32Array(36), bin = a => Math.floor((a + Math.PI) / (2 * Math.PI) * 36) % 36; for (const p of px) bins[bin(p.a)] += p.c / (1 + (p.d / (R * 0.4)) ** 2); let top = 0, most = 0; bins.forEach((v, i) => { const s = v + bins[(i + 1) % 36] + bins[(i + 35) % 36]; if (s > most) { most = s; top = i; } });
+  const same = px.filter(p => { const d = Math.abs(bin(p.a) - top); return Math.min(d, 36 - d) <= 1; }), mid = colourAt(L, w, h, x, y, r), plain = Math.hypot(mid[1], mid[2]) < VIVID || Math.hypot(mid[1] - wall[1], mid[2] - wall[2]) < VIVID, odd = Math.hypot((mid[0] - wall[0]) * 0.8, mid[1] - wall[1], mid[2] - wall[2]) > 27, round = new Set(same.map(p => Math.floor((Math.atan2(p.j - y, p.i - x) + Math.PI) / (2 * Math.PI) * 7.999))).size;
+  if (same.length * one * one >= (0.018 * ppm) ** 2 && (!plain || !odd || round >= 5)) { // a black hold beside a pink one is still black: only colour on most sides makes a grey spot part of it
+    const best = same.sort((a, b) => b.c - a.c).slice(0, Math.max(5, same.length * 0.6 | 0)), at = [...same].sort((a, b) => a.d - b.d)[0]; return { colour: [0, 1, 2].map(k => best.map(p => L[p.q + k]).sort((a, b) => a - b)[best.length >> 1]), x: at.i, y: at.j }; }
+  return null;
+}
+export function calm(L, w, h, r) { // evens out the two colour axes over r pixels, keeping lightness sharp: phone photos carry specks of false colour
+  const row = new Float32Array(Math.max(w, h)); for (const k of [1, 2]) for (const [n, m, step, line] of [[w, h, 1, w], [h, w, w, 1]]) for (let q = 0; q < m; q++) { let s = 0, c = 0; const at = i => (q * line + i * step) * 3 + k; for (let i = 0; i < n; i++) row[i] = L[at(i)]; for (let i = 0; i < Math.min(r, n); i++) { s += row[i]; c++; } for (let i = 0; i < n; i++) { if (i + r < n) { s += row[i + r]; c++; } if (i - r - 1 >= 0) { s -= row[i - r - 1]; c--; } L[at(i)] = s / c; } } return L;
 }
 function spread(mask, w, h, r, on) { // grows (on = 1) or shrinks (on = 0) the marked area by r pixels, across then down
   for (const [n, m, step, line] of [[w, h, 1, w], [h, w, w, 1]]) { const last = new Int32Array(n); for (let q = 0; q < m; q++) { let s = -1e9; for (let i = 0; i < n; i++) { if (mask[q * line + i * step] === on) s = i; last[i] = s; } s = 1e9; for (let i = n - 1; i >= 0; i--) { const at = q * line + i * step; if (mask[at] === on) s = i; if (i - last[i] <= r || s - i <= r) mask[at] = on; } } }
@@ -48,14 +70,21 @@ function spread(mask, w, h, r, on) { // grows (on = 1) or shrinks (on = 0) the m
 function lie(a, b, c) { const m = (a + b) / 2, d = Math.hypot((a - b) / 2, c); return { long: 3.7 * Math.sqrt(m + d), broad: 3.7 * Math.sqrt(Math.max(0.3, m - d)), lean: Math.atan2(2 * c, a - b) * 90 / Math.PI }; }
 // colours: the tapped colours, in lab. match: 0 strict to 1 loose. ppm: pixels in a metre. Returns the patches found, biggest first, in pixels.
 export function patches(L, w, h, ppm, colours, match = 0.5) {
-  const n = w * h, mask = new Uint8Array(n), limit = 9 + match * 26, k = colours.map(c => Math.hypot(c[1], c[2]) < 14 ? 0.9 : 0.32); let hits = 0; // greys and whites differ mostly in lightness; bright colours are allowed shade and sun
-  for (let i = 0; i < n; i++) for (let q = 0; q < colours.length; q++) { const c = colours[q]; if (Math.hypot((L[i * 3] - c[0]) * k[q], L[i * 3 + 1] - c[1], L[i * 3 + 2] - c[2]) < limit) { mask[i] = 1; hits++; break; } }
-  if (hits > n * 0.3) return { list: [], wall: true }; const r = Math.max(1, Math.round(ppm * 0.008)); spread(mask, w, h, r, 1); spread(mask, w, h, r, 0);
+  const n = w * h, mask = new Uint8Array(n), limit = 7 + match * 20, turn = (9 + match * 18) * Math.PI / 180, weak = 0.62 - match * 0.38, deep = 34 + match * 26, want = colours.map(c => ({ c, a: Math.atan2(c[2], c[1]), s: Math.hypot(c[1], c[2]) })); let hits = 0;
+  // A real colour is recognised by its hue: sun, shade and chalk change how light and how strong it is, far more than which colour it is. Greys, blacks and whites have no hue, so those go by lightness.
+  for (let i = 0; i < n; i++) { const l = L[i * 3], a = L[i * 3 + 1], b = L[i * 3 + 2], s = Math.hypot(a, b); for (const { c, a: hue, s: strong } of want) { let hit; if (strong < VIVID) hit = Math.hypot((l - c[0]) * 0.9, a - c[1], b - c[2]) < limit; else if (s > Math.max(12, strong * weak * Math.min(1, 0.45 + l / 90))) { let d = Math.abs(Math.atan2(b, a) - hue); if (d > Math.PI) d = 2 * Math.PI - d; hit = Math.hypot(d / turn, Math.max(0, Math.abs(l - c[0]) - 18) / deep) < 1; } if (hit) { mask[i] = 1; hits++; break; } } }
+  if (hits > n * (want.every(q => q.s < VIVID) ? 0.15 : 0.3)) return { list: [], wall: true }; const r = Math.max(1, Math.round(ppm * 0.008)); spread(mask, w, h, r, 1); spread(mask, w, h, r, 0);
   const list = [], stack = new Int32Array(n), least = (0.022 * ppm) ** 2; // smaller than about 2 cm across is dirt, a bolt or tape
   for (let i = 0; i < n; i++) { if (mask[i] !== 1) continue; let top = 0, area = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, sx = 0, sy = 0, xx = 0, yy = 0, xy = 0; stack[top++] = i; mask[i] = 2;
     while (top) { const at = stack[--top], x = at % w, y = (at - x) / w; area++; sx += x; sy += y; xx += x * x; yy += y * y; xy += x * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x && mask[at - 1] === 1) { mask[at - 1] = 2; stack[top++] = at - 1; } if (x < w - 1 && mask[at + 1] === 1) { mask[at + 1] = 2; stack[top++] = at + 1; } if (y && mask[at - w] === 1) { mask[at - w] = 2; stack[top++] = at - w; } if (y < h - 1 && mask[at + w] === 1) { mask[at + w] = 2; stack[top++] = at + w; } }
     if (area >= least && Math.max(x1 - x0, y1 - y0) < 1.4 * ppm && !((!x0 || !y0 || x1 === w - 1 || y1 === h - 1) && Math.min(x1 - x0, y1 - y0) < 0.07 * ppm) /* a sliver at the edge belongs to something outside the section */) list.push({ area, x: sx / area, y: sy / area, x0, x1: x1 + 1, y0, y1: y1 + 1, ...lie(xx / area - (sx / area) ** 2, yy / area - (sy / area) ** 2, xy / area - sx * sy / area / area) }); }
-  return { list: list.sort((a, b) => b.area - a.area), wall: false };
+  list.sort((a, b) => b.area - a.area); const gap = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1); // chalk can cut a corner off a hold: a crumb right beside a much bigger piece is not a hold of its own
+  return { list: list.filter((p, i) => !list.slice(0, i).some(q => p.area < q.area * 0.25 && gap(p, q) < 0.025 * ppm)), wall: false };
+}
+// The one patch at a tapped place, whatever its colour: for adding a hold the route's colour missed. null if it has no clear outline.
+export function patchAt(L, w, h, ppm, t) {
+  const R = Math.round(0.5 * ppm), x0 = Math.max(0, Math.round(t.x) - R), y0 = Math.max(0, Math.round(t.y) - R), W = Math.min(w, Math.round(t.x) + R) - x0, H = Math.min(h, Math.round(t.y) + R) - y0, cut = new Float32Array(W * H * 3); for (let y = 0; y < H; y++) cut.set(L.subarray(((y + y0) * w + x0) * 3, ((y + y0) * w + x0 + W) * 3), y * W * 3);
+  const x = t.x - x0, y = t.y - y0, m = 0.03 * ppm, p = patches(cut, W, H, ppm, [t.colour], 0.35).list.find(p => x > p.x0 - m && x < p.x1 + m && y > p.y0 - m && y < p.y1 + m); return p ? { ...p, x: p.x + x0, x0: p.x0 + x0, x1: p.x1 + x0, y: p.y + y0, y0: p.y0 + y0, y1: p.y1 + y0 } : null;
 }
 // A first guess at what each patch is. From the front only its outline shows, so this is a starting point to correct by hand.
 export function guess(wide, tall, up) { // up: metres above the lowest hold of the section
