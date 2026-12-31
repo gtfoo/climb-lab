@@ -5,8 +5,13 @@ import { detail } from './figure.js';
 import { pieces } from './volumes.js';
 
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9E3779B9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
-function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }
-function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: true }), w, h); return c; }
+// The pixels are copied out of the canvas: phones may empty a canvas they aren't showing, and the wall then turns black. If it is already empty, plain paint is better than none.
+function tex(c, srgb = true, plain = '#808080') {
+  const { width: w, height: h } = c, g = c.getContext('2d'); let d = g.getImageData(0, 0, w, h); const lost = () => { let on = 0; for (let i = 0; i < 64; i++) { const k = (i * 7919 + 101) % (w * h) * 4; if (d.data[k + 3] > 200 && d.data[k] + d.data[k + 1] + d.data[k + 2] > 90) on++; } return on < 32; };
+  if (lost()) { const v = new THREE.Color().setStyle(plain, THREE.LinearSRGBColorSpace), q = [v.r, v.g, v.b].map(x => Math.round(x * 255)); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = q[0]; d.data[i + 1] = q[1]; d.data[i + 2] = q[2]; d.data[i + 3] = 255; } }
+  const t = new THREE.DataTexture(new Uint8Array(d.data.buffer), w, h); t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 
 // one 1.2 m panel: textured paint, bolt holes every 20 cm, scuffs and old chalk
 function panel(seed, tone) {
@@ -21,7 +26,7 @@ function panel(seed, tone) {
     for (const [x, y] of [[40, 40], [N - 40, 40], [40, N - 40], [N - 40, N - 40]]) { g.fillStyle = '#8b8a86'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
   });
   const bump = canvas(512, 512, g => { g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 52000; i++) { const v = 90 + r() * 90 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 512, r() * 512, 1.6, 1.6); } });
-  return new THREE.MeshStandardMaterial({ map: tex(col), bumpMap: tex(bump, false), bumpScale: 0.9, roughness: 0.88 });
+  return new THREE.MeshStandardMaterial({ map: tex(col, true, tone), bumpMap: tex(bump, false), bumpScale: 0.9, roughness: 0.88 });
 }
 
 const HSHAPE = { jug: [0.098, 0.062, 0.085], crimp: [0.062, 0.028, 0.034], sideR: [0.036, 0.075, 0.046], sideL: [0.036, 0.075, 0.046], sloper: [0.11, 0.09, 0.08], pinch: [0.032, 0.088, 0.058], pocket: [0.082, 0.062, 0.05], under: [0.088, 0.05, 0.062], foot: [0.052, 0.034, 0.046], rail: [0.25, 0.032, 0.044], ball: [0.076, 0.076, 0.09], mono: [0.058, 0.056, 0.046] };

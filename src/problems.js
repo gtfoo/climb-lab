@@ -41,8 +41,8 @@ PROBLEMS.push(
     [[-0.91, 0.40], [-0.37, 0.46], [-0.79, 0.88], [0.00, 1.24], [-0.40, 1.66], [0.55, 2.02], [0.16, 2.42], [0.78, 2.78], [-0.03, 3.20], [0.35, 3.62], [-0.56, 3.97], [-0.11, 4.35], [-0.63, 4.76], [0.23, 5.17], [-0.26, 5.57], [0.61, 5.95]], { rope: true }),
 );
 PROBLEMS.push(
-  climb('stepping-up', 'Stepping up', 'V1', 6, '#2a9d9a', 'A diagonal to the right with your first small edge and your first sloper. Move your feet across before your hands: the sloper near the top is the hard part.',
-    [['jug', -0.67, 1.60], ['jug', -0.31, 1.70], ['crimp', -0.46, 2.13], ['jug', 0.04, 2.41], ['pinch', -0.13, 2.76, 1.25], ['sloper', 0.42, 3.22, 1.25], ['jug', 0.27, 3.58], ['jug', 0.56, 3.92]],
+  climb('stepping-up', 'Stepping up', 'V1', 6, '#2a9d9a', 'A diagonal to the right with your first small edge and your first sloper. Move your feet across before your hands: getting off the sloper near the top is the hard part.',
+    [['jug', -0.67, 1.60], ['jug', -0.31, 1.70, 1.25], ['crimp', -0.46, 2.13, 1.4], ['jug', 0.04, 2.41, 1.25], ['pinch', -0.13, 2.76, 1.5], ['sloper', 0.36, 3.22, 1.1], ['jug', 0.27, 3.58, 1.4], ['jug', 0.56, 3.92]],
     [[-0.73, 0.40], [-0.25, 0.46], [-0.78, 0.88], [0.07, 1.25], [-0.33, 1.63], [0.43, 2.04], [0.07, 2.44]]),
   climb('round-edges', 'Round edges', 'V3', 14, '#c2543d', 'Slopers that wander right, past a pyramid, and back. Hang under them and stay low.',
     [['jug', -0.80, 1.60], ['sloper', -0.33, 1.70, 1.25], ['crimp', -0.44, 2.06], ['sloper', 0.14, 2.38, 1.25], ['jug', 0.00, 2.63], ['sloper', 0.65, 3.00, 1.25], ['crimp', 0.43, 3.39], ['sloper', 0.64, 3.70, 1.25], ['jug', 0.33, 4.03]],

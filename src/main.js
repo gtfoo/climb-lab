@@ -218,7 +218,7 @@ function sync() {
   $('#toeset legend').textContent = sel === 'LF' ? 'Left toes' : 'Right toes'; document.querySelectorAll('#toe button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (state.toes?.[sel] ?? 'auto')));
   document.querySelectorAll('#hand button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.move.limb));
   const hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0)), list = problem.holds.filter(h => (forHands(h) || h.id === state.move.to) && h.id !== state.on[state.move.limb] && (h.id !== state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] || fitsTwo(h)) && (state.move.own && h.id === state.move.to /* dragged there, however far */ || (problem.way ? Math.min(...['LH', 'RH'].map(L => Math.abs(h.u - (holdOf(state.on[L])?.u ?? 9)))) < 1 : Math.abs(h.v - hi) < 1.25))).sort((a, b) => problem.way ? a.u - b.u : a.v - b.v); if (!problem.hang && !list.some(h => h.id === state.move.to)) state.move = nextMove(problem, state.on, state.move.limb);
-  $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase() + (tiltOf(h) ? (Math.abs(tiltOf(h)) === 180 ? ' upside down' : ` turned ${tiltOf(h) > 0 ? 'right' : 'left'}`) : '')}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to; for (const l of labels) { const t = !problem.hang && l.id === state.move.to; if (!l.foot) { l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : l.tag; l.s.className = t ? 'tgt' : l.id === 'top' ? 'end' : ''; } }
+  $('#to').innerHTML = list.map(h => `<option value="${h.id}">${holdName(h).replace(/^./, c => c.toUpperCase())}${h.type === 'foot' ? '' : ', ' + HOLDS[h.type].name.toLowerCase() + (tiltOf(h) ? (Math.abs(tiltOf(h)) === 180 ? ' upside down' : ` turned ${tiltOf(h) > 0 ? 'right' : 'left'}`) : '')}${h.id === state.on[state.move.limb === 'LH' ? 'RH' : 'LH'] ? ', match' : ''}</option>`).join(''); $('#to').value = state.move.to;
   document.documentElement.classList.toggle('onway', !!problem.climb && run_?.moves > 0); guide();
   if (innerWidth <= 900 && ($('#panel').offsetHeight !== panelH || $('header').offsetHeight !== headH)) size();
   for (const [id, r] of Object.entries(rings)) { r.visible = true; r.material.color.set(state.on[sel] === id ? '#ffffff' : '#17191c'); } dirty = true;
@@ -265,6 +265,13 @@ function order(c) { // one step in words, for the controls in use
   if (c.k[1] === 'F') return d ? `Drag ${Foot(c.k)} to ${name}.` : `Press ${NAME[c.k].replace(/^./, a => a.toUpperCase())}, then tap ${name} on the wall.`;
   if (state.on[c.k] === null) return `Put your ${NAME[c.k]} back on ${name}.`; return d ? `Now reach: drag your ${NAME[c.k]} to ${name}.` : `Now reach: choose ${NAME[c.k].replace(/^./, a => a.toUpperCase())}, then press Make the move.`;
 }
+// Holds are only named on the wall. Where to go next is for you to find: it shows as a last resort, once a hint has got that far, and in the tutorial.
+function name_() {
+  if (build.on) return; // the builder names its own
+  const tell_ = !build.on && !problem.hang && (lesson || clue.level > 1 && !clue.off), plan = tell_ && !lesson ? (problem.climb ? clue.plan : lessonPlan(problem, state)) ?? [] : [], hi = Math.max(...['LH', 'RH'].map(L => holdOf(state.on[L])?.v ?? 0));
+  const to = plan.findLast(c => c.k[1] === 'H')?.to ?? state.move.to; // what the hint is about, wherever you were aiming
+  for (const l of labels) { const foot = plan.find(c => (c.k === 'LF' || c.k === 'RF') && c.to === l.id && state.on[c.k] !== l.id), t = tell_ && !l.foot && l.id === to; if (!l.foot) l.s.hidden = !t && (l.id === state.on.LH || l.id === state.on.RH || !problem.way && holdOf(l.id).v < hi); l.s.textContent = t ? 'Reach here' : foot ? `${foot.k === 'LF' ? 'Left' : 'Right'} foot here` : l.tag; l.s.className = t || foot ? 'tgt' : l.id === 'top' ? 'end' : ''; }
+}
 function guide() {
   if (clue.plan && clue.at !== handsOn() && problem.climb) forget(); // moved on: that hint is used up
   const on = clue.level && !clue.off && !lesson && !build.on && !off && $('#result').hidden, plan = on && (problem.climb ? clue.plan : lessonPlan(problem, state)), c = plan ? nextStep(plan, state) : null, two = clue.level > 1, had = !$('#clue').hidden; const text0 = $('#clue p').textContent, tell_ = tip && !lesson && !build.on && $('#result').hidden; mark_ = null; $('#clue').hidden = !c && !tell_; $('#noclue').textContent = tell_ ? 'Got it' : 'Hide hint'; document.documentElement.classList.toggle('clued', !!c || !!tell_);
@@ -277,12 +284,12 @@ function guide() {
     if (e) { e.classList.add('lit'); if (away_.bot) { away_.bot = false; panels(); } }
   }
   if (tell_) $('#clue p').textContent = TIP[tip];
-  dirty = true; if (had !== (!!c || !!tell_) || $('#clue p').textContent !== text0) size();
+  name_(); dirty = true; if (had !== (!!c || !!tell_) || $('#clue p').textContent !== text0) size();
 }
 $('#noclue').onclick = () => { if (tip) { tip = 0; keep_.set('compared', '1'); } else clue.off = true; guide(); };
 new MutationObserver(() => guide()).observe($('#result'), { attributes: true, attributeFilter: ['hidden'] });
 $('#keep').onclick = () => { if (!cur) return; kept = kept ? null : { o: structuredClone(cur.o), use: cur.use, st: JSON.stringify([state.on, state.turn]) }; overlay.keep(kept?.o); $('#keep').textContent = kept ? 'Clear' : 'Compare'; tip = kept && !keep_.get('compared') ? 1 : 0; panel(cur.o, cur.use); guide(); size(); dirty = true; };
-$('#tf').onchange = e => { show.forces = e.target.checked; draw(cur.x, cur.set); }; $('#tc').onchange = e => { show.cog = e.target.checked; draw(cur.x, cur.set); };
+$('#tf').onchange = e => { show.forces = e.target.checked; keep_.set('arrows', show.forces ? '' : '0'); draw(cur.x, cur.set); }; $('#tc').onchange = e => { show.cog = e.target.checked; draw(cur.x, cur.set); };
 let wanted = showing; const jobs = {}; // one load each, however often the button is pressed; the last button pressed wins
 const visible = () => { for (const [k, f] of Object.entries(figures)) f.object.visible = k === showing && !build.on; };
 const figure = k => jobs[k] ??= (k === 'muscle' ? loadMuscles(phys) : loadClimber(k, k === 'man' ? undefined : phys)).then(f => { f.object.visible = false; scene.add(f.object); figures[k] = f; if (k === 'muscle') muscles = f; }, e => { delete jobs[k]; throw e; });
@@ -373,6 +380,7 @@ $('#onward').onclick = () => { if (busy) return; if (problem.climb) return $('#l
 $('#pick').onchange = e => { const v = e.target.value; if (!busy && v === 'new') return newWall(); if (!busy && walls.get(v)) return build.on ? editWall(walls.get(v)) : open(playable(walls.get(v))); if (busy && problem.mine) return menu(); if (busy) e.target.value = PROBLEMS.indexOf(problem); else open(+v); };
 // ---------- your own walls ----------
 const keep_ = { get(k) { try { return localStorage.getItem('climb-lab.' + k); } catch { return null; } }, drop(k) { try { localStorage.removeItem('climb-lab.' + k); } catch { /* nothing kept */ } }, set(k, v) { try { localStorage.setItem('climb-lab.' + k, v); } catch { /* private browsing: just not remembered */ } } };
+show.forces = $('#tf').checked = keep_.get('arrows') !== '0'; // the arrows stay off for people who switched them off
 function layHolds(p, seed) { // puts a wall's holds, rings and labels up
   controls.maxDistance = Math.max(7, (p.height + 0.9) * 1.62); gym.tilt(p.angle); gym.rise(p.height + (build.on ? 1.3 : 0.45)); if (holdsG) { holdsG.removeFromParent(); holdsG.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } holdsG = new THREE.Group(); gym.wall.add(holdsG); rings = {}; handRings = {}; $('#labels').innerHTML = ''; labels = [];
   p.holds.forEach((h, k) => { const face = h.type === 'face', m = face ? new THREE.Object3D() : holdMesh(h.type, p.colour, k + 3 + seed * 9, bulk(h)), foot = h.type === 'foot' || face, at = surface(p.volumes, h.u, h.v), [su, sv, sn] = lay(at.n, [...sit(h), 0]), hu = h.u + su, hv = h.v + sv, hn = at.d + sn, lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...at.n)); m.position.set(hu, hv, hn); m.quaternion.copy(lean).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -tiltOf(h) * Math.PI / 180)); holdsG.add(m); const tag = foot ? h.id.slice(1) : h.id === 'top' ? h.end ? 'Finish' : 'Top' : h.id.toUpperCase();
@@ -444,7 +452,7 @@ $('#appgo').onclick = async () => { const i = installer; installer = null; $('#a
 const FIRST = PROBLEMS.indexOf(LESSONS[0]); let lesson = null; const drags = () => mode !== 'buttons';
 const STEPS = [
   { say: () => fingers ? 'Put two fingers on the wall and drag, to look around the climber.' : 'Drag the wall to look around the climber.', begin: l => l.from = camera.position.toArray(), done: l => Math.hypot(...sub(camera.position.toArray(), l.from)) > 0.35 },
-  { say: () => 'Arrows show how hard each hold pushes or pulls on you. Red is close to its limit. The black and white ball is your centre of gravity.', next: true },
+  { say: () => 'Each arrow shows which way a hold pushes or pulls you. Longer means it carries more, and red is close to its limit. The black and white ball is your balance point.', next: true },
   { show: 'hips', say: () => drags() ? 'Drag the dashed ring a little to shift your weight, and watch the loads change.' : 'Press Left in or Right in to turn your hips, and watch the loads change.', done: () => state.nudge.some(v => Math.abs(v) > 0.02) || state.turn !== 'square' },
   { show: 'RH', begin: () => { if (state.turn !== 'square') change(() => state.turn = 'square'); }, say: () => drags() ? 'Now try the climb. Drag your right hand up to the hold marked Reach here, and let go. You will come up short, and that is the lesson.' : 'Now try the climb: press Make the move. You will come up short, and that is the lesson.', done: () => last && (last.ok || $('#result').hidden === false) },
   { show: 'LF', begin: () => { $('#result').hidden = true; }, /* on a phone the card would cover the feet */ say: () => drags() ? 'Too far. Your feet are low, so step up. Drag your left foot to hold 3.' : 'Too far. Your feet are low, so step up. Press Left foot, then tap hold 3 on the wall.', done: () => last?.ok || state.on.LF === 'f3' },

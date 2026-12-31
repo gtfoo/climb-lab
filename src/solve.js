@@ -74,10 +74,15 @@ function segDist(p, q, r, t) { // shortest distance between two line segments, w
 }
 
 // Parts that could pass through each other: [limb to blame, what it hits, metres apart, metres needed]. Each part is a line with the thickness of the flesh round it.
+// How far an arm is wrapped behind the neck: behind it and in past the shoulder at the same time, at any point below the top of the head. No shoulder goes there. Reaching up past the ear, or across in front of the face, is fine.
+function wrapped(o, s) {
+  const inv = qinv(o.q.chest), side = s === 'L' ? 1 : -1, el = o['el' + s], ha = o['hand' + s]; let most = 0;
+  for (const p of [lerp(o['sh' + s], el, 0.6), lerp(o['sh' + s], el, 0.8), el, lerp(el, ha, 0.25), lerp(el, ha, 0.5), lerp(el, ha, 0.75), ha]) { const [x, y, z] = rot(inv, sub(p, o.neck)); if (y < 0.24) most = Math.max(most, Math.min(0.11 - side * x, 0.02 - z)); } return most;
+}
 export function clashes(o) {
   const chest = o.spine.at(-1), r = []; for (const s of ['L', 'R']) {
     const k = s === 'L' ? 'R' : 'L', el = o['el' + s], ha = o['hand' + s];
-    r.push([s + 'H', 'body', segDist(lerp(el, ha, 0.15), ha, o.pelvis, chest), 0.165], [s + 'H', 'thigh', segDist(el, ha, o['hip' + s], o['kn' + s]), 0.11], [s + 'H', 'thigh', segDist(el, ha, o['hip' + k], o['kn' + k]), 0.11], [s + 'H', 'head', segDist(el, ha, o.head, o.crown), 0.135], [s + 'F', 'chest', segDist(lerp(o['hip' + s], o['kn' + s], 0.7), o['kn' + s], lerp(o.pelvis, chest, 0.5), chest), 0.19]);
+    r.push([s + 'H', 'body', segDist(lerp(el, ha, 0.15), ha, o.pelvis, chest), 0.165], [s + 'H', 'thigh', segDist(el, ha, o['hip' + s], o['kn' + s]), 0.11], [s + 'H', 'thigh', segDist(el, ha, o['hip' + k], o['kn' + k]), 0.11], [s + 'H', 'head', segDist(el, ha, o.head, o.crown), 0.135], [s + 'H', 'head', segDist(el, ha, o.neck, o.head), 0.115], [s + 'H', 'head', segDist(lerp(o['sh' + s], el, 0.45), el, o.neck, o.head), 0.115], [s + 'H', 'head', -wrapped(o, s), 0], [s + 'F', 'chest', segDist(lerp(o['hip' + s], o['kn' + s], 0.7), o['kn' + s], lerp(o.pelvis, chest, 0.5), chest), 0.19]);
     for (const l of ['L', 'R']) { const hp = o['hip' + l], kn = o['kn' + l], an = o['ank' + l], up = lerp(o['sh' + s], el, 0.35); r.push([s + 'H', 'lower leg', segDist(el, ha, kn, an), 0.095], [s + 'H', 'thigh', segDist(up, el, hp, kn), 0.115], [s + 'H', 'lower leg', segDist(up, el, kn, an), 0.10]); }
   } r.push(['RH', 'other arm', segDist(o.elL, o.handL, o.elR, o.handR), 0.075]);
   // the wall, and any volume on it, is as solid as you are: how far the middle of each part has to stay off it
