@@ -2,7 +2,7 @@
 //   node tools/build-climber.mjs         ->  models/climber.json + climber.bin (also what the physics is measured from)
 //   node tools/build-climber.mjs woman   ->  models/woman.json + woman.bin (drawn to the same measurements, see figure.js)
 // Everything is in metres, Y up, facing +Z, rest pose. Bones have identity rest rotation.
-import fs from 'node:fs';
+import fs from 'node:fs'; import { pack } from '../src/pack.js';
 const A = new URL('../assets-src/makehuman/', import.meta.url), OUT = new URL('../models/', import.meta.url);
 const WOMAN = process.argv[2] === 'woman', NAME = WOMAN ? 'woman' : 'climber';
 const read = f => fs.readFileSync(new URL(f, A), 'utf8');
@@ -128,15 +128,14 @@ const eyes = extract([...T('helper-l-eye'), ...T('helper-r-eye')], () => 1);
 eyes.c = eyes.p.map(p => { const s = p[0] > 0 ? 'L' : 'R', c = joint(rig.bones['eye.' + s].head), d = sub(p, c), a = Math.hypot(d[0], d[1]) / len(d); return d[2] > 0 && a < 0.2 ? [0.01, 0.01, 0.01] : d[2] > 0 && a < 0.5 ? [0.12, 0.06, 0.03] : [0.85, 0.83, 0.8]; });
 
 // ---------- write ----------
-const chunks = [], meshes = {}; let off = 0;
-const push = arr => { const b = Buffer.from(arr.buffer); const o = off; chunks.push(b); off += b.length; const pad = (4 - off % 4) % 4; if (pad) { chunks.push(Buffer.alloc(pad)); off += pad; } return [o, arr.length]; };
+const all = {};
 for (const [name, m] of Object.entries({ skin, tee, shorts, shoe, scalp, eyes, ...(WOMAN ? { bun } : {}) })) {
   const si = new Uint16Array(m.p.length * 4), sw = new Float32Array(m.p.length * 4);
   m.w.forEach((w, i) => { const a = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), s = a.reduce((t, x) => t + x[1], 0) || 1; a.forEach(([b, x], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = x / s; }); });
-  meshes[name] = { position: push(new Float32Array(m.p.flat())), normal: push(new Float32Array(normals(m).flat())), skinIndex: push(si), skinWeight: push(sw), index: push(new Uint32Array(m.f.flat())), ...(m.c ? { color: push(new Float32Array(m.c.flat())) } : {}) };
+  all[name] = { position: m.p.flat(), normal: normals(m).flat(), skinIndex: si, skinWeight: sw, index: m.f.flat(), ...(m.c ? { color: m.c.flat() } : {}) };
   const un = m.w.filter(w => !w.size).length; console.log(name.padEnd(7), m.p.length, 'verts', m.f.length, 'tris', un ? 'UNWEIGHTED ' + un : '');
   if (!m.f.length || un) throw new Error('bad mesh ' + name);
 }
-fs.writeFileSync(new URL(NAME + '.bin', OUT), Buffer.concat(chunks));
+const { bytes, meshes } = pack(all); fs.writeFileSync(new URL(NAME + '.bin', OUT), bytes);
 fs.writeFileSync(new URL(NAME + '.json', OUT), JSON.stringify({ source: 'MakeHuman base mesh, CC0 1.0', height: HEIGHT, markers: { toeL: joint(rig.bones['toe2-3.L'].tail), toeR: joint(rig.bones['toe2-3.R'].tail) }, bones, meshes }));
-console.log('bones', bones.length, 'bytes', off, 'shoulder', J('upperarm01.L'), 'hip', J('upperleg01.L'), 'ankle', ankleY);
+console.log('bones', bones.length, 'bytes', bytes.length, 'shoulder', J('upperarm01.L'), 'hip', J('upperleg01.L'), 'ankle', ankleY);

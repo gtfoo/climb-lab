@@ -12,20 +12,21 @@ export const DYNO = { id: 'dyno', dyno: true, name: 'Dyno (trial)', angle: 8, co
   start: { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' } };
 // com: centre of gravity at rest. depth: how far it was pulled down first. flick: finger speed [right, up] on letting go. target: { u, v, size }.
 export function leap({ com, depth, feet, flick, target, angle }) {
-  const th = angle * Math.PI / 180, gv = G * Math.cos(th), gn = G * Math.sin(th), low = com[1] - Math.max(0, depth), top = Math.max(low + 0.05, feet + BODY.stand), s = top - low, speed = Math.hypot(...flick), power = Math.min(1, Math.max(0, flick[1]) / BODY.flick), v0 = Math.sqrt(2 * BODY.push * G * power * s), k = speed ? v0 / speed : 0;
+  const th = angle * Math.PI / 180, gv = G * Math.cos(th), gn = G * Math.sin(th), low = com[1] - Math.max(0, depth), top = Math.max(low + 0.05, feet + BODY.stand), s = top - low, speed = Math.hypot(...flick), power = Math.min(1, flick[1] > 0 ? speed / BODY.flick : 0), v0 = Math.sqrt(2 * BODY.push * G * power * s), k = speed ? v0 / speed : 0;
   const from = [com[0], top, com[2]], vel = [flick[0] * k, flick[1] * k], at = t => [from[0] + vel[0] * t, from[1] + vel[1] * t - gv * t * t / 2, from[2] + gn * t * t / 2]; // it leans over you, so gravity also takes you off the wall
-  const r = { ok: false, push: s, power, v0, from, at, rise: vel[1] ** 2 / (2 * gv), apex: vel[1] / gv }, cap = HOLDS.jug.cap * (target.size ?? 1); let near = 9, best = null;
+  const r = { ok: false, push: s, power, v0, vel, from, at, rise: vel[1] ** 2 / (2 * gv), apex: vel[1] / gv }, cap = HOLDS.jug.cap * (target.size ?? 1); let near = 9, best = null;
   for (let t = 0; t <= Math.max(0.05, 2.2 * r.apex); t += 0.005) {
     const p = at(t), up = target.v - p[1] - BODY.shoulder, d = Math.hypot(target.u - p[0], up, p[2]), miss = d - BODY.arm; if (miss < near) { near = miss; r.closest = t; r.wide = Math.abs(target.u - p[0]); }
     if (miss > 0 || up < 0.15) continue; const v2 = vel[0] ** 2 + (vel[1] - gv * t) ** 2 + (gn * t) ** 2, load = 1 + v2 / (2 * BODY.give * G); if (!best || load < best.load) best = { t, load, speed: Math.sqrt(v2) };
   }
-  if (!best) return { ...r, why: r.wide > 0.35 ? 'wide' : 'short', short: near, t: r.closest };
+  if (!best) return { ...r, why: Math.abs(vel[0]) > 0.5 * v0 ? 'side' : r.wide > 0.35 ? 'wide' : 'short', short: near, t: r.closest };
   return { ...r, ...best, use: best.load / cap, ok: best.load <= cap, why: best.load <= cap ? 'ok' : 'fast' };
 }
 export function words(r, pct) {
   const cm = v => Math.max(1, Math.round(v * 100)) + ' cm', jump = `You pushed over ${cm(r.push)} and left the footholds at ${r.v0.toFixed(1)} metres a second, enough to rise ${cm(r.rise)}.`;
   if (r.ok) return ['Stuck the dyno', `${jump}\nYou caught it moving at ${r.speed.toFixed(1)} metres a second, which took ${pct(r.use)} of what the hold can take.\n${DYNO.learn}`];
   if (r.why === 'fast') return ['Too fast to hold', `${jump}\nYou were still moving at ${r.speed.toFixed(1)} metres a second when you got there, and stopping took ${pct(r.use)} of what the hold can take.\nAim so you slow down at the hold.`];
+  if (r.why === 'side') return [`Jumped off to the ${r.vel[0] < 0 ? 'left' : 'right'}`, `${jump}\nMost of the push went sideways, and there is no hold that way.\nAim the flick at the top hold.`];
   if (r.why === 'wide') return ['Jumped past it', `${jump}\nIt went ${cm(r.wide)} to the side. Aim the flick at the hold.`];
   return ['Came up short', `${jump}\nYour hands were ${cm(r.short)} short.\n${r.wide > 0.12 ? 'Aim the flick at the hold, so more of the push takes you up.' : r.power > 0.9 ? 'Pull the hips further down first, so your legs push for longer.' : 'Flick faster, so your legs push harder.'}`];
 }
