@@ -9,7 +9,7 @@ import { Overlay, useColour } from './overlay.js';
 import { PROBLEMS, LESSONS, CLIMBS, holdName, nextMove, forHands } from './problems.js';
 import { findBeta, bothOnTop } from './beta.js';
 import { lessonPlan, nextStep, flagSpot, FIRST as HINT, MORE } from './guide.js';
-import { LIMBS, P, poseBody, onWall, wallFrame, bodyAngles, over as pastLimit } from './body.js';
+import { LIMBS, P, poseBody, fit, onWall, wallFrame, bodyAngles, over as pastLimit } from './body.js';
 import { makeSetup, assess, usage, sit, bulk, away, tiltOf, HOLDS, fitsTwo, clashes } from './solve.js';
 import { changed, cost, flow, mark, points } from './strength.js';
 import { PAR } from './par.js';
@@ -44,11 +44,9 @@ const ask = (st, phase, opt, home, p = problem) => new Promise(r => { const id =
 const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 function draw(x, set, quiet) {
   const o = assess(x, set, phys), use = usage({ o, set }); cur = { x, set, o, use };
-  if (showing === 'man') figures.man.pose(o); else { const f = figures[showing]; f.pose(fit(x, set, f.m)); if (f === muscles) paint(effort(o)); }
+  const f = figures[showing]; f.pose(fit(x, set, phys, f === figures.man ? null : f.m, o)); if (f === muscles) paint(effort(o));
   overlay.update(o, use, quiet ? { forces: false, cog: show.cog } : show); if (!quiet) panel(o, use); string(o); dirty = true; return o;
 }
-// the muscle figure has slightly different limb lengths: ease its hips over until every hand and foot still arrives
-function fit(x, set, m) { let q = [...x], o = poseBody(q, set, m); for (let i = 0; i < 12; i++) { let mv = [0, 0, 0], any = 0; for (const [L, a, b] of [['LH', 'shL', 'wristL'], ['RH', 'shR', 'wristR'], ['LF', 'hipL', 'toeL'], ['RF', 'hipR', 'toeR']]) if (o.gap[L] > 0.002) { mv = add(mv, mul(norm(sub(o[b], o[a])), o.gap[L] * 0.7)); any = 1; } if (!any) break; const w = set.wall; q[0] += dot(mv, w.U); q[1] += dot(mv, w.V); q[2] += dot(mv, w.N); o = poseBody(q, set, m); } return o; }
 // a set of holds part-way between two positions, with each moving hand or foot swung clear of the wall
 function between(a, b, t) {
   const s = { ...b.set, contacts: b.set.contacts };
@@ -515,7 +513,7 @@ function frame0() {
   for (const l of labels) { v3.copy(l.p).applyMatrix4(gym.wall.matrixWorld).project(camera); l.s.style.transform = `translate(${(v3.x + 1) / 2 * innerWidth}px,${(1 - v3.y) / 2 * innerHeight}px) translateY(-50%)`; }
   build.place();
 }
-export const lab = window.lab = { PROBLEMS, walls, build, photo, wall: gym.wall, get problem() { return problem; }, scene, frame0, sunk: () => sunk(cur.o), get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return figures[showing]; }, poseBody, get cur() { return cur; }, offs: () => { const o = fit(cur.x, cur.set, figures[showing].m); return Object.fromEntries(LIMBS.map(L => [L, Math.round((o.gap[L] ?? 0) * 1000)])); }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
+export const lab = window.lab = { PROBLEMS, walls, build, photo, wall: gym.wall, get problem() { return problem; }, scene, frame0, sunk: () => sunk(cur.o), get muscles() { return muscles; }, effort: () => effort(cur.o), get muscles() { return muscles; }, get climber() { return figures[showing]; }, poseBody, get cur() { return cur; }, offs: () => { const o = fit(cur.x, cur.set, phys, showing === 'man' ? null : figures[showing].m, cur.o); return Object.fromEntries(LIMBS.map(L => [L, Math.round((o.gap[L] ?? 0) * 1000)])); }, get state() { return state; }, get busy() { return busy; }, get last() { return last; }, camera, controls, look(az, el, d) { const t = controls.target; camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el)); controls.update(); dirty = true; }, still() { if (drag) follow(); track(1); controls.update(); camera.updateMatrixWorld(); frame0(); }, get drag() { return drag && { k: drag.k, hold: drag.hold, uv: drag.uv, n: drag.n, v: drag.v?.why }; }, follow() { if (drag) follow(); }, spot: k => toScreen(handleAt(k)), hold(id) { const h = problem.holds.find(h => h.id === id); return toScreen(onWall(cur.set.wall, h.u, h.v + 0.02, 0.05)); }, shot: new URLSearchParams(location.search).has('shot') };
 if (lab.shot) { quality = 1; gym.sun.shadow.mapSize.set(1024, 1024); finish.rt.samples = 0; $('#load').remove(); }
 controls.target.set(0, 1.32, 0.35); camera.position.set(fingers ? 0.5 : 1.45, 1.9, 4.7); controls.update(); size(); // nearly face on for fingers, so a limb lands where it looks as if it will
 try { phys = await loadBody(); worker.postMessage({ m: phys }); if (keep_.get('figure') === 'woman') await wear('woman'); if (!figures[showing]) { await figure('man'); visible(); } /* also when hers can't be loaded */ setMode(autoMode()); away_.bot = tucked(); numbers(keep_.get('nums') === '1'); energy.on = !!keep_.get('energy'); const sent = fromHash(); await open(new URLSearchParams(location.search).has('dyno') ? DYNO : sent ? playable(sent) : Math.max(0, PROBLEMS.indexOf(LESSONS.find(p => !doneList().includes(p.id)) ?? LESSONS[0]))); /* the first lesson you haven't done */ if (!sent && !problem.dyno && !lab.shot && !keep_.get('taught')) startLesson(); $('#load')?.classList.add('gone'); size(); requestAnimationFrame(frame); document.documentElement.dataset.ready = '1'; }

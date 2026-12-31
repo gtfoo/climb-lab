@@ -10,13 +10,14 @@ import { sub, mul, cross, rot, qmul, qinv, qaxis, norm, add } from './vec.js';
 
 const D = Math.PI / 180;
 // finger bend at each knuckle, then the thumb: tucked in toward the fingers, bent
-const GRIP = { jug: [64, 68, 34, 34, 30], crimp: [20, 76, 6, 46, 24], sloper: [16, 22, 14, 18, 12], rest: [18, 28, 16, 14, 14], pinch: [34, 58, 30, 66, 30], pocket: [14, 58, 30, 40, 40], under: [38, 62, 30, 20, 20], mono: [14, 58, 30, 40, 40] }, TUCKED = [72, 86, 48]; // a pocket takes the middle two fingers; the others fold away
+const GRIP = { jug: [64, 68, 34, 34, 30], crimp: [20, 76, 6, 46, 24], sloper: [16, 22, 14, 18, 12], round: [26, 34, 24, 6, 26], rest: [18, 28, 16, 14, 14], pinch: [34, 58, 30, 66, 30], pocket: [14, 58, 30, 40, 40], under: [38, 62, 30, 20, 20], mono: [14, 58, 30, 40, 40] }, TUCKED = [72, 86, 48]; // a pocket takes the middle two fingers; the others fold away
 
 export class Figure {
   constructor(object, roles, nodes, m, scale = 1, base = { q: [0, 0, 0, 1], p: [0, 0, 0], s: 1 }) { this.base = base; this.object = object; this.roles = roles; this.m = m; this.scale = scale; this.nodes = nodes; // [{bone, parent, pos, quat}] parents first
-    this.at = new Map(nodes.map((n, i) => [n.name, i])); this.root = this.at.get(roles.hips); this.want = new Array(nodes.length); }
+    this.at = new Map(nodes.map((n, i) => [n.name, i])); this.root = this.at.get(roles.hips); this.want = new Array(nodes.length);
+    this.limbs = ['L', 'R'].flatMap(s => { const r = roles.side[s], of = a => nodes.filter(n => n.parent >= 0 && a.includes(nodes[n.parent].name)).map(n => ({ bone: n.bone, at: n.bone.position.clone() })); return [[s + 'H', of([...r.upper, ...r.fore])], [s + 'F', of([...r.thigh, ...r.shin])]]; }); }
   pose(o) {
-    const W = this.want, R = this.roles, m = this.m, set = (n, q) => { const i = this.at.get(n); if (i !== undefined) W[i] = q; }; W.fill(null);
+    const W = this.want, R = this.roles, m = this.m, set = (n, q) => { const i = this.at.get(n); if (i !== undefined) W[i] = q; }; W.fill(null); for (const [L, l] of this.limbs) for (const { bone, at } of l) bone.position.copy(at).multiplyScalar(o.grow?.[L] ?? 1);
     set(R.hips, o.q.hips); R.spine.forEach((n, i) => set(n, o.q.spine[i])); R.neck.forEach(n => set(n, o.q.neck)); set(R.head, o.q.head);
     for (const s of ['L', 'R']) {
       const r = R.side[s], g = m[s], two = (a, q) => a.length > 1 ? a.forEach((n, i) => set(n, q[i])) : set(a[0], q[q.length - 1]);

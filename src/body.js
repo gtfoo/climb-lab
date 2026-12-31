@@ -121,3 +121,12 @@ export function legAngles(o, m) {
     r[s] = { ankle: Math.atan2(dot(sk, fn), dot(sk, fu)) * D, tilt: Math.asin(clamp(dot(sk, fs), -1, 1)) * D * sg, twist: wrap(Math.atan2(dot(cross(rest, flat), sk), dot(rest, flat))) * D * sg, hip: wrap(Math.atan2(dot(cross(h0, h1), td), dot(h0, h1))) * D * sg };
   } return r;
 }
+
+// For drawing only. A limb that is still short of a hold the physics says it has is drawn that much longer, so no hand or foot stops in mid-air. A reach that really is too short still looks short. real: the pose the physics worked out.
+function stretch(x, set, m, o, real) {
+  const grow = {}; for (const L of LIMBS) { const [a, b] = L[1] === 'H' ? ['ua', 'fa'] : ['th', 'sk'], extra = o.gap[L] - Math.max(0, real.gap[L] - 0.025); if (extra > 0.0005 && o.bend[L] < 0.5) grow[L] = 1 + extra / ((m[L[0]][a] + m[L[0]][b]) * 0.998); }
+  if (!Object.keys(grow).length) return o; const g = { ...m, L: { ...m.L }, R: { ...m.R } }; for (const [L, k] of Object.entries(grow)) for (const n of L[1] === 'H' ? ['ua', 'fa'] : ['th', 'sk']) g[L[0]][n] *= k;
+  const r = poseBody(x, set, g); r.grow = grow; return r;
+}
+// The other figures have slightly different limb lengths: ease their hips over until every hand and foot still arrives.
+export function fit(x, set, phys, other, real) { const m = other ?? phys, up = ['LH', 'RH'].filter(L => set[L].lift); if (up.length) set = { ...set, ...Object.fromEntries(up.map(L => [L, { ...set[L], out: (set[L].out ?? 0.03) + set[L].lift }])) }; let q = [...x], o = other || up.length ? poseBody(q, set, m) : real; if (other) for (let i = 0; i < 12; i++) { let mv = [0, 0, 0], any = 0; for (const [L, a, b] of [['LH', 'shL', 'wristL'], ['RH', 'shR', 'wristR'], ['LF', 'hipL', 'toeL'], ['RF', 'hipR', 'toeR']]) if (o.gap[L] > 0.002) { mv = add(mv, mul(norm(sub(o[b], o[a])), o.gap[L] * 0.7)); any = 1; } if (!any) break; const w = set.wall; q[0] += dot(mv, w.U); q[1] += dot(mv, w.V); q[2] += dot(mv, w.N); o = poseBody(q, set, m); } return stretch(q, set, m, o, real); }
