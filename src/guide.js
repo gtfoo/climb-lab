@@ -12,7 +12,7 @@ export function lessonPlan(p, st) { // everything still to do in a lesson, in an
   for (const [k, to] of feet) r.push(to ? { k, to } : { k: 'off', L: k, to: flag });
   for (const k of ['LH', 'RH']) r.unshift({ k, to: p.start.on[k] }); // both hands back on first
   if (p.hang) r.push({ k: 'arms', to: 'straight' }); r.push({ k: 'turn', to: turn });
-  return [...r.filter(c => !done(c, st)), { k: hand, to: p.move.to }];
+  return [...r.filter(c => !done(c, st)), ...(p.hang ? [] : [{ k: hand, to: p.move.to }])]; // nothing to reach for when the lesson is to hang there
 }
 export const nextStep = (plan, st) => plan.find(c => !done(c, st)) ?? null;
 // Where on the wall a hint tells you to hang the free leg L, from the hold the other foot stands on: well out, or just past that foot. Low enough that the leg balances you and doesn't push you off.

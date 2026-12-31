@@ -13,7 +13,7 @@ export const PAR = {
   'steady-on': [75.1,"1fl2c4k",69.1],
   'no-rest': [92.8,"2bubv7",77.4],
   'step-up': [8.1,"1vt7h64"],
-  'long-arms': [22,"1pu11w6"],
+  'long-arms': [3.9,"111eopv"],
   'feet-across': [4.4,"1gr76pj"],
   'good-hand': [3.1,"1fd34op"],
   'odd-shapes': [39.1,"1rwvytq",36.6],

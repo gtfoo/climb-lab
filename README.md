@@ -80,7 +80,7 @@ Nothing helps you at first. After three failed tries in a lesson the part to cha
 
 ### Tired arms
 
-A lesson with `hang` makes the climber hold still for that many seconds first. `lasts` and `left` in `src/judge.js` turn elbow effort into endurance with Rohmert's curve.
+A lesson with `hang` has nothing to reach for: hold on for that many seconds before either arm's energy (`tank`) runs out. It uses the same drain as limited energy, `flow` in `src/strength.js`. A climb ends with both hands on the top hold; `bothOnTop` in `src/beta.js` lists the positions to try.
 
 ### The physics text
 

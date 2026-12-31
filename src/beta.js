@@ -11,6 +11,8 @@ export function changes(p, st) { // single changes, most promising first
   else for (const g of ['side', 'back', 'inside']) if (g !== st.flag) r.push({ k: 'flag', to: g, f: s => s.flag = g, score: 0.2 });
   return r.sort((a, b) => a.score - b.score);
 }
+// After the last reach the other hand joins in on the top hold. Positions to try for that, best first: the feet as they are, then one change.
+export const bothOnTop = (p, st) => { const s = step(p, { ...st, move: { ...st.move, to: 'top' } }, s => { s.on.LH = s.on.RH = 'top'; }); return [s, ...changes(p, s).slice(0, 14).map(c => step(p, s, c.f))]; };
 // try(state, phase) -> verdict (may be async). Returns the list of changes, [] if it already goes, or null.
 export async function findBeta(p, st, attempt, limit = 60) {
   let n = 0; const goes = async (s, plan) => { n++; return (await attempt(s, 'reach', plan)).ok; }, held = async (s, plan) => (await attempt(s, 'start', plan)).ok;

@@ -5,7 +5,7 @@ import { WAY } from '../src/guide.js';
 // the way each lesson teaches: [left foot, right foot, hips, free leg, hand]
 export function lessonCost(p) {
   const [LF, RF, turn, flag, limb] = WAY[p.id], st = { ...structuredClone(p.start), on: { ...p.start.on, LF, RF }, turn, flag, nudge: [0, 0, 0], move: { limb, to: p.move.to }, ...(p.hang ? { arms: 'straight' } : {}) };
-  const [a, b] = ['start', 'reach'].map(ph => judge(solve(makeSetup(p, st, ph), body))); if (!a.ok || !b.ok) throw Error(`${p.id}: ${a.why} ${b.why}`); return cost(a.strain, b.strain, changed(p.start, st), p.hang);
+  const [a, b] = ['start', p.hang ? 'start' : 'reach'].map(ph => judge(solve(makeSetup(p, st, ph), body))); if (!a.ok || !b.ok) throw Error(`${p.id}: ${a.why} ${b.why}`); return p.hang ? a.strain * p.hang : cost(a.strain, b.strain, changed(p.start, st));
 }
 const me = fileURLToPath(import.meta.url), one = process.argv[2];
 if (process.argv[1] === me && one) { const p = PROBLEMS.find(q => q.id === one), r = p.climb ? await climbIt(p) : { used: lessonCost(p) }; if (r.stuck) throw Error(`${one} stuck at ${r.stuck}`); console.log(JSON.stringify([one, [+r.used.toFixed(1), mark(p), ...(r.tank ? [r.tank] : [])]])); }
