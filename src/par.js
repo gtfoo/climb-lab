@@ -37,4 +37,7 @@ export const PAR = {
   'sideswipe': [58.2,"1sxxvvu",63.7],
   'river-bend': [129.6,"1qd5dng",126.6],
   'wrong-way-home': [142.4,"zxwg1u",144.6],
+  'spring-loaded': [22.4,"730l13",20],
+  'mind-the-gap': [24.9,"1apuoq0",20],
+  'big-finish': [34,"kw5vqy",31.7],
 };

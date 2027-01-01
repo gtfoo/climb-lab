@@ -21,7 +21,8 @@ npm run build    # static site in dist/
 
 ## What the numbers are not
 Hold strengths, joint limits and the 1.75 m average body are reasonable guesses, not measurements. Moves are
-judged as held positions, so momentum (dynos, deadpoints) is not modelled.
+judged as held positions, apart from jumps (`src/dyno.js`), which are worked out as a push from the legs, a flight and a catch. Other momentum
+(deadpoints, swinging) is not modelled.
 
 ## Licences
 - Climber: MakeHuman base mesh, CC0 (`assets-src/makehuman/LICENSE.ASSETS.md`). `npm run model` rebuilds both climbers. The physics always works on the man's measurements; the woman is drawn at the same size with her hands and feet on the same points, so every wall plays the same.
@@ -45,6 +46,10 @@ judged as held positions, so momentum (dynos, deadpoints) is not modelled.
 - The tutorial opens on the first visit and from "How to play". `tools/drag.mjs teach` plays it.
 - Legs have limits too: ankle, foot roll, knee twist and hip roll (`LEG` in `src/body.js`). A standing leg past them is refused as "Leg can't bend that way". `tools/legs.mjs` measures them; add positions people report as impossible to `REPORTED` there, and `test/legs.test.js` keeps them fixed.
 - Each foot turns by itself, or can be set to toes in, at the wall or out. In Drag only, tap a standing foot to cycle through them.
+
+## Jumps
+
+A hold with `dyno: true` (`jumps: ['e']` in `climb()`) is too far to reach and is jumped for with both hands: pull the hips down and flick them toward it, or use the Down / up slider and the Jump button, which aims for you. `leap` in `src/dyno.js` turns the sink and the flick into a flight and the load of the catch. Partway up a climb the feet then go back on by themselves (`landings` in `src/beta.js`). The model climber jumps too (`findJump`), and `test/dyno.test.js` checks that each jump goes and can't be skipped. Grades count the catch as a pull, so they say little about how hard the timing is.
 
 ## Your own walls
 

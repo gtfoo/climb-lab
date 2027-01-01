@@ -27,5 +27,5 @@ export function judge(sol) {
   else if (r.arm > LIMIT.elbow) { r.why = 'arm'; r.limb = len(o.torque.elL) > len(o.torque.elR) ? 'LH' : 'RH'; }
   else if (Math.max(len(o.torque.shL), len(o.torque.shR)) > LIMIT.shoulder) { r.why = 'shoulder'; r.limb = len(o.torque.shL) > len(o.torque.shR) ? 'LH' : 'RH'; }
   else { r.ok = true; r.why = 'ok'; }
-  r.mover = mover; r.strains = strains(o, u); r.strain = r.strains.L + r.strains.R; return r;
+  r.com = [set.wall.U, set.wall.V, set.wall.N].map(a => dot(o.com, a)); r.home = sol.x.slice(0, 3); r.mover = mover; r.strains = strains(o, u); r.strain = r.strains.L + r.strains.R; return r;
 }

@@ -17,7 +17,7 @@ export const PROBLEMS = [
 // Whole climbs. Hands are [type, across, up, size], feet are [across, up]; metres on the wall. Size scales how much a hold can take.
 // Grades are estimates: see tools/climb.mjs for how hard each one works the model climber.
 export function climb(id, name, grade, angle, colour, goal, hands, feet, more = {}) {
-  const holds = [...(more.volumes ?? []).flatMap(faces), ...hands.map(([type, u, v, size = 1, tilt], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size, ...(tilt ? { tilt } : {}), ...(more.way && i === hands.length - 1 ? { end: true } : {}) })), ...feet.map(([u, v, size = 1, tilt], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v, ...(size !== 1 ? { size } : {}), ...(tilt ? { tilt } : {}) }))];
+  const holds = [...(more.volumes ?? []).flatMap(faces), ...hands.map(([type, u, v, size = 1, tilt], i) => ({ id: i === hands.length - 1 ? 'top' : String.fromCharCode(97 + i), type, u, v, size, ...(tilt ? { tilt } : {}), ...(more.way && i === hands.length - 1 ? { end: true } : {}) })).map(h => more.jumps?.includes(h.id) ? { ...h, dyno: true } : h), ...feet.map(([u, v, size = 1, tilt], i) => ({ id: 'f' + (i + 1), type: 'foot', u, v, ...(size !== 1 ? { size } : {}), ...(tilt ? { tilt } : {}) }))];
   return { id, name, grade, angle, colour, goal, holds, climb: true, move: { limb: 'LH', to: 'c' }, sel: 'LF', eye: 1.32, height: Math.max(...hands.map(h => h[2])), start: { on: more.way === 'left' ? { LH: 'b', RH: 'a', LF: 'f2', RF: 'f1' } : { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' }, ...more };
 }
 PROBLEMS.push(
@@ -150,7 +150,6 @@ PROBLEMS.push(
     [['jug', -0.68, 1.60], ['jug', -0.22, 1.70], ['pinch', -0.39, 1.98, 1.25], ['jug', 0.33, 2.36], ['crimp', 0.21, 2.68, 0.8], ['sloper', 0.42, 2.94, 1.25], ['jug', -0.06, 3.25], ['crimp', 0.10, 3.62], ['jug', -0.27, 3.94]],
     [[-0.74, 0.40], [-0.16, 0.46], [-0.65, 0.88], [0.39, 1.28], [0.02, 1.69], [0.51, 2.11], [-0.41, 2.46]], { volumes: [{ type: 'volume', u: -0.55, v: 1.05, size: 1.25 }, { type: 'volume', u: 0.35, v: 2.75, size: 1.25 }, { type: 'volume', u: 0.6, v: 1.6, size: 0.8 }] }),
 );
-// What the menus show, easiest first. The number in PROBLEMS never changes.
 // Routes that wander, each with one or two moves clearly harder than the rest.
 PROBLEMS.push(
   climb('side-door', 'Side door', 'V2', 6, '#2c8f7b', 'Drift right on good holds, then come back left. One move is far harder than the rest: find it from the ground.',
@@ -178,6 +177,35 @@ PROBLEMS.push(
     [['jug', 0.60, 1.60], ['jug', 1.00, 1.70], ['pocket', 0.16, 1.82], ['jug', 0.40, 1.93], ['sloper', -0.66, 2.03, 1.25], ['sideL', -0.34, 2.25], ['sideR', -0.43, 2.60], ['sloper', -0.42, 2.96, 1.25], ['sideR', -0.63, 3.09], ['pinch', -0.28, 3.19, 1.25], ['pinch', 0.67, 3.31, 1.25], ['sideL', 0.40, 3.45], ['sideR', 0.89, 3.89, 0.8], ['sloper', 0.75, 4.16, 1.25], ['sloper', 1.30, 4.47, 1.25], ['crimp', 1.32, 4.80], ['pinch', 1.04, 4.94, 1.25], ['sideL', 0.19, 5.08], ['jug', 0.40, 5.23], ['sideR', -0.13, 5.64], ['jug', 0.24, 6.02]],
     [[0.55, 0.42], [1.05, 0.48], [0.10, 0.51], [0.37, 0.80], [-0.74, 0.76], [-0.31, 0.97], [-0.39, 1.45], [-0.29, 1.84], [-0.78, 1.79], [0.78, 2.02], [0.40, 2.19], [1.02, 2.76], [0.62, 2.97], [1.27, 3.18], [1.30, 3.50], [1.09, 3.77], [0.21, 3.92], [-0.20, 4.43], [0.25, 4.79]], { rope: true }),
 );
+// Jumps. A hold marked dyno is too far to reach and is jumped for, with both hands: src/dyno.js works out the flight.
+const far = (u, v, size) => ({ id: 'top', type: 'jug', u, v, size, dyno: true }), low = { on: { LH: 'a', RH: 'b', LF: 'f1', RF: 'f2' }, turn: 'square', flag: 'side' };
+PROBLEMS.push(
+  { id: 'dyno', order: 13, dyno: true, name: 'Jump for it', angle: 8, colour: '#c9851f', move: { limb: 'RH', to: 'top' }, sel: 'LF', eye: 1.6,
+    goal: 'The top hold is too far to reach, so jump: climbers call it a dyno. Drag the hips down, then flick them up toward the hold and let go.',
+    button: 'The top hold is too far to reach, so jump: climbers call it a dyno. Sink your hips with the Down / up slider, then press Jump.',
+    learn: 'A dyno comes from the legs. Sink low, push hard, and grab at the top of the jump, when you have almost stopped moving.',
+    hints: ['Your legs need room to push. Where do your hips have to start?', 'Sink the hips as low as they go, then flick fast.'],
+    holds: [ jug('a', -0.2, 1.6), jug('b', 0.2, 1.6), chip('f1', -0.2, 0.55), chip('f2', 0.2, 0.6), far(0.05, 2.88, 1.25) ], start: low },
+  { id: 'dyno-side', order: 14, dyno: true, name: 'Aim the jump', angle: 18, colour: '#8a4fbf', move: { limb: 'RH', to: 'top' }, sel: 'LF', eye: 1.6,
+    goal: 'This hold is up and to the right, and your edges are too small to reach it with one hand. Sink, then jump. Which way should you push?',
+    button: 'This hold is up and to the right, and your edges are too small to reach it with one hand. Sink with the Down / up slider, then press Jump: the button aims for you.',
+    learn: 'You fly where your legs push you. Straight up, you miss the hold. Too far sideways, you arrive too fast to hold on. Aim your hips at the hold.',
+    hints: ['Watch where your body goes after your feet leave. Your hands can only reach an arm\'s length from there.', 'Sink first, then flick the hips along a line to the hold.'],
+    holds: [ { id: 'a', type: 'crimp', size: 0.7, u: -0.2, v: 1.6 }, { id: 'b', type: 'crimp', size: 0.9, u: 0.2, v: 1.6 }, chip('f1', -0.2, 0.55), chip('f2', 0.2, 0.6), far(0.55, 2.7, 1.2) ], start: structuredClone(low) },
+);
+// Boulders with a jump as the hard move: partway up, across to one side, and for the finish.
+PROBLEMS.push(
+  climb('spring-loaded', 'Spring loaded', 'V3', 12, '#1f8f6b', 'Two small edges, then a big gap. Walk your feet up first, then sink your hips and jump to hold E with both hands.',
+    [['jug', -0.35, 1.60], ['jug', 0.05, 1.70], ['crimp', -0.20, 2.02], ['crimp', 0.30, 2.15], ['jug', 0.25, 3.45, 1.05], ['sideL', -0.20, 3.70], ['crimp', 0.20, 4.00], ['jug', -0.10, 4.30]],
+    [[-0.40, 0.42], [0.10, 0.48], [-0.25, 0.85], [0.30, 0.95], [-0.05, 1.14], [0.42, 1.20], [0.00, 1.95], [0.50, 2.00], [-0.05, 2.40], [0.40, 2.55]], { jumps: ['e'] }),
+  climb('mind-the-gap', 'Mind the gap', 'V4', 12, '#4a63c9', 'The jump goes up and across to the left. Get your feet high, then push toward hold E, not straight up.',
+    [['jug', 0.90, 1.60], ['jug', 1.30, 1.70], ['crimp', 0.75, 2.05], ['crimp', 1.10, 2.15], ['jug', 0.45, 3.35, 1.2], ['sloper', 0.05, 3.65, 1.25], ['crimp', 0.45, 3.95], ['jug', 0.15, 4.25]],
+    [[0.85, 0.42], [1.35, 0.48], [0.75, 0.85], [1.25, 0.95], [0.72, 1.12], [1.17, 1.18], [0.20, 1.85], [0.65, 1.90], [0.05, 2.30], [0.50, 2.40]], { jumps: ['e'] }),
+  climb('big-finish', 'Big finish', 'V5', 22, '#cf4436', 'Steep, on small holds, and the last move is a jump for the top. Save some strength for it.',
+    [['jug', -0.60, 1.60], ['jug', -0.20, 1.70], ['crimp', -0.35, 2.05], ['sideR', 0.20, 2.25], ['crimp', -0.05, 2.50], ['crimp', 0.35, 2.60], ['jug', 0.25, 3.80, 1.05]],
+    [[-0.65, 0.42], [-0.15, 0.48], [-0.50, 0.85], [0.10, 0.95], [-0.20, 1.30], [0.25, 1.35], [-0.05, 1.52], [0.40, 1.55]], { jumps: ['top'] }),
+);
+// What the menus show, easiest first. The number in PROBLEMS never changes.
 const GRADES = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', '5c', '6a', '6b+', '6c', '7a'];
 export const LESSONS = PROBLEMS.filter(p => !p.climb).sort((a, b) => a.order - b.order), CLIMBS = PROBLEMS.filter(p => p.climb).sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
 export const forHands = h => h.type !== 'foot' && h.type !== 'face'; // the holds a route is made of; the faces of volumes are extras

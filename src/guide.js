@@ -8,6 +8,7 @@ export function done(c, st) {
   return st[c.k === 'arms' ? 'arms' : 'turn'] === c.to;
 }
 export function lessonPlan(p, st) { // everything still to do in a lesson, in an order that works: a foot never goes to a hold the other foot is still on
+  if (p.dyno) return [{ k: 'hips', to: p.move.to }];
   const [LF, RF, turn, flag, hand] = WAY[p.id], r = [], feet = [['LF', LF], ['RF', RF]]; if (st.on.RF === LF) feet.reverse();
   for (const [k, to] of feet) r.push(to ? { k, to } : { k: 'off', L: k, to: flag });
   for (const k of ['LH', 'RH']) r.unshift({ k, to: p.start.on[k] }); // both hands back on first
